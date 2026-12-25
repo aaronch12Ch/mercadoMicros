@@ -1,12 +1,14 @@
 package com.app.orderservice.service;
 
 import com.app.orderservice.dto.Responses;
+import com.app.orderservice.event.OrderEvent;
 import com.app.orderservice.exception.ApiException;
 import com.app.orderservice.model.Order;
 import com.app.orderservice.model.OrderStatus;
 import com.app.orderservice.model.Part;
 import com.app.orderservice.model.PartStatus;
 import com.app.orderservice.repository.OrderRepository;
+import com.app.orderservice.repository.OutboxRepository;
 import java.math.BigDecimal;
 import java.util.List;
 import org.slf4j.Logger;
@@ -24,8 +26,10 @@ public class OrderService {
     private final OrderRepository orders;
     private final OrderViews views;
     private final Shop shop;
+    private final OutboxRepository outbox;
 
-    OrderService(OrderRepository orders, OrderViews views, Shop shop) {
+    OrderService(OrderRepository orders, OrderViews views, Shop shop, OutboxRepository outbox) {
+        this.outbox = outbox;
         this.orders = orders;
         this.views = views;
         this.shop = shop;
@@ -75,6 +79,13 @@ public class OrderService {
         boolean nothingLeft = orders.parts(order.id()).stream().allMatch(p -> p.status() == PartStatus.REJECTED);
         if (nothingLeft) {
             orders.update(order.id(), OrderStatus.CANCELLED, false, order.total(), "Ningún local pudo surtirlo.");
+            returnPoints(order);
+        } else if (Long.valueOf(part.stallId()).equals(order.discountStallId())) {
+            // El premio era de este local: se quita el descuento y regresan los puntos.
+            var total = order.total().add(order.discount());
+            orders.setDiscount(order.id(), null, BigDecimal.ZERO, total);
+            orders.update(order.id(), order.status(), true, total, null);
+            returnPoints(order);
         } else {
             // El cliente decide si sigue con el resto o cancela.
             orders.update(order.id(), order.status(), true, order.total(), null);
@@ -91,7 +102,8 @@ public class OrderService {
                 .filter(part -> part.status() != PartStatus.REJECTED)
                 .flatMap(part -> orders.items(part.id()).stream())
                 .map(CheckoutService::subtotal)
-                .reduce(order.deliveryFee(), BigDecimal::add);
+                .reduce(order.deliveryFee(), BigDecimal::add)
+                .subtract(order.discount());
         orders.update(id, order.status(), false, total, null);
         finishIfReady(order, false, total);
         return views.forClient(orders.find(id).orElseThrow(), true);
@@ -105,8 +117,15 @@ public class OrderService {
                 : order.status() == OrderStatus.PLACED || order.decisionPending() && isOpen(order);
         require(allowed);
         orders.update(id, OrderStatus.CANCELLED, false, order.total(), reason);
+        returnPoints(order);
         log.info("event=order_cancelled orderId={} by={}", id, userId);
         return views.forClient(orders.find(id).orElseThrow(), order.clientId() == userId);
+    }
+
+    private void returnPoints(Order order) {
+        if (order.discountStallId() != null) {
+            outbox.add(OrderEvent.Type.REDEMPTION_CANCELLED, order.id(), order.clientId(), List.of());
+        }
     }
 
     private void finishIfReady(Order order, boolean decisionPending, BigDecimal total) {

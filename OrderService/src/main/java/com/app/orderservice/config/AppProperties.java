@@ -12,5 +12,6 @@ public record AppProperties(
         @NotBlank String audience,
         @NotBlank String serviceSecret,
         @NotBlank String catalogUrl,
-        @NotBlank String marketUrl) {
+        @NotBlank String marketUrl,
+        @NotBlank String rewardUrl) {
 }

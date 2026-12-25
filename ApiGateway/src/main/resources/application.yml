@@ -25,6 +25,10 @@ spring:
               uri: ${MEDIA_URL:http://localhost:8087}
               predicates:
                 - Path=/api/v1/media/**
+            - id: rewards
+              uri: ${REWARD_URL:http://localhost:8086}
+              predicates:
+                - Path=/api/v1/rewards/**,/api/v1/stalls/*/reward-program,/api/v1/stalls/*/rewards,/api/v1/stalls/*/rewards/*
             - id: deliveries
               uri: ${DELIVERY_URL:http://localhost:8085}
               predicates:

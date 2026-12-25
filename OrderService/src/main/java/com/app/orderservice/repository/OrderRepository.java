@@ -50,6 +50,11 @@ public class OrderRepository {
                 .update();
     }
 
+    public void setDiscount(long orderId, Long stallId, BigDecimal discount, BigDecimal total) {
+        jdbc.sql("UPDATE orders SET discount_stall_id = ?, discount = ?, total = ? WHERE id = ?")
+                .params(stallId, discount, total, orderId).update();
+    }
+
     public Optional<Order> find(long id) {
         return jdbc.sql("SELECT * FROM orders WHERE id = ?").param(id).query(this::order).optional();
     }
@@ -111,6 +116,6 @@ public class OrderRepository {
                 OrderStatus.valueOf(row.getString("status")), row.getString("delivery_address"),
                 row.getString("delivery_code"), row.getBigDecimal("delivery_fee"), row.getBigDecimal("discount"),
                 row.getBigDecimal("total"), row.getString("cancel_reason"), row.getBoolean("decision_pending"),
-                row.getTimestamp("created_at").toInstant());
+                row.getTimestamp("created_at").toInstant(), row.getObject("discount_stall_id", Long.class));
     }
 }

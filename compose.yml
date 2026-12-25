@@ -45,6 +45,7 @@ services:
       MEDIA_URL: http://media-service:8087
       ORDER_URL: http://order-service:8084
       DELIVERY_URL: http://delivery-service:8085
+      REWARD_URL: http://reward-service:8086
       REDIS_URL: redis://redis:6379
       GATEWAY_SECRET: local-only-gateway
     ports: ["127.0.0.1:8080:8080"]
@@ -126,6 +127,8 @@ services:
       SERVICE_CLIENT_SECRET: local-only-service
       MARKET_URL: http://market-service:8082
       CATALOG_URL: http://catalog-service:8083
+      REWARD_URL: http://reward-service:8086
+      RABBITMQ_URL: amqp://rabbitmq:5672
     depends_on:
       postgres:
         condition: service_healthy
@@ -155,6 +158,13 @@ services:
       DB_URL: jdbc:postgresql://postgres:5432/reward
       DB_USERNAME: reward_app
       DB_PASSWORD: local-only-password
+      REDIS_URL: redis://redis:6379
+      AUTH_URL: http://auth-service:8081
+      JWT_ISSUER: app-mercado
+      JWT_AUDIENCE: app-mercado-web
+      SERVICE_CLIENT_SECRET: local-only-service
+      MARKET_URL: http://market-service:8082
+      RABBITMQ_URL: amqp://rabbitmq:5672
     depends_on:
       postgres:
         condition: service_healthy

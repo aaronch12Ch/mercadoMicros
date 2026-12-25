@@ -22,7 +22,8 @@ public final class Requests {
             @NotNull(message = "Elige un mercado.") Long marketId,
             @NotBlank(message = "Escribe la dirección de entrega.") @Size(max = 520) String address,
             @NotEmpty(message = "El carrito está vacío.") @Size(max = 50, message = "Máximo 50 productos.")
-            List<@Valid @NotNull Line> items) {
+            List<@Valid @NotNull Line> items,
+            Long rewardId) {
     }
 
     /** expectedPrice es el que vio el cliente; el que se cobra sale del catálogo. */

@@ -1,6 +1,6 @@
 # appMercado: backend
 
-Diez microservicios con Spring Boot 4.2 y Java 25. **Fases 1 y 2:** estructura, tablas, entorno local, registro, acceso en dos pasos, sesiones, contraseñas, invitaciones y usuarios. **Fase 3:** zonas, mercados, locales y trabajadores. **Fase 4:** productos, precios por calidad, historial e imágenes. **Fase 5:** pedidos. **Fase 6:** reparto y ubicación. Los demás servicios solo responden `/actuator/health`.
+Diez microservicios con Spring Boot 4.2 y Java 25. **Fases 1 y 2:** estructura, tablas, entorno local, registro, acceso en dos pasos, sesiones, contraseñas, invitaciones y usuarios. **Fase 3:** zonas, mercados, locales y trabajadores. **Fase 4:** productos, precios por calidad, historial e imágenes. **Fase 5:** pedidos. **Fase 6:** reparto y ubicación. **Fase 7:** puntos y premios. Los demás servicios solo responden `/actuator/health`.
 
 ## En tu PC
 
@@ -109,6 +109,17 @@ El historial se escribe en MongoDB unos segundos después del cambio; si Mongo e
 
 OrderService decide quién lleva cada pedido, así que dos repartidores no pueden quedarse con el mismo. Tras 5 códigos incorrectos se espera 15 minutos. La posición actual vive 10 minutos en Redis y el recorrido 30 días en MongoDB.
 
+## Puntos y premios
+
+| Ruta (`/api/v1/...`) | Quién | Hace |
+|---|---|---|
+| `GET stalls/{id}/reward-program` | Público | Cuántos pesos dan un punto y los premios |
+| `PUT stalls/{id}/reward-program` | Administrador y trabajador del local | `pesosPerPoint`, `active` |
+| `POST stalls/{id}/rewards`, `PUT stalls/{id}/rewards/{rewardId}` | Igual | `name`, `pointsCost`, `discount`, `active` |
+| `GET rewards/balances` | Cliente | Sus puntos en cada local |
+
+El premio se usa al pedir, con `rewardId` en `POST orders`: uno por pedido, y descuenta solo en su local. Los puntos se suman al entregarse, sobre lo pagado en cada local, sin envío y redondeando hacia abajo. Si el pedido se cancela o ese local rechaza su parte, regresan. El aviso viaja por RabbitMQ; si está caído, espera en PostgreSQL.
+
 ## Bases de datos en Neon
 
 1. Crea un proyecto en Neon con PostgreSQL 18, en la misma región que usarás en Render.
@@ -156,6 +167,8 @@ Van en el `.env` de `MediaService` (local) o en el panel de Render. No se escrib
 
 ## Pendiente
 
+- Imagen de los premios.
+- Reenviar los avisos que caigan en la cola `rewards.orders.dead`.
 - Direcciones guardadas del cliente; hoy cada pedido lleva la dirección escrita.
 - Quitar de su local al trabajador que se elimina o cambia de rol (llega con los eventos). Ya no puede entrar como trabajador, pero la asignación queda.
 - Historial de cambios de usuarios (llega con AuditService).

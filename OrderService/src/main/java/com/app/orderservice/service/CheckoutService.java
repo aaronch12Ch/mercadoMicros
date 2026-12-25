@@ -2,10 +2,12 @@ package com.app.orderservice.service;
 
 import com.app.orderservice.dto.Requests;
 import com.app.orderservice.dto.Responses;
+import com.app.orderservice.event.OrderEvent;
 import com.app.orderservice.exception.ApiException;
 import com.app.orderservice.model.Item;
 import com.app.orderservice.model.Order;
 import com.app.orderservice.repository.OrderRepository;
+import com.app.orderservice.repository.OutboxRepository;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.security.SecureRandom;
@@ -13,6 +15,8 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
@@ -32,8 +36,13 @@ public class CheckoutService {
     private final OrderViews views;
     private final Shop shop;
     private final TransactionTemplate transaction;
+    private final Rewards rewards;
+    private final OutboxRepository outbox;
 
-    CheckoutService(OrderRepository orders, OrderViews views, Shop shop, TransactionTemplate transaction) {
+    CheckoutService(OrderRepository orders, OrderViews views, Shop shop, TransactionTemplate transaction,
+            Rewards rewards, OutboxRepository outbox) {
+        this.rewards = rewards;
+        this.outbox = outbox;
         this.orders = orders;
         this.views = views;
         this.shop = shop;
@@ -53,6 +62,7 @@ public class CheckoutService {
                 .map(CheckoutService::subtotal)
                 .reduce(market.deliveryFee(), BigDecimal::add);
         var code = String.format(Locale.ROOT, "%04d", random.nextInt(10_000));
+        var reserved = new AtomicReference<Long>();
         try {
             var id = transaction.execute(status -> {
                 long order = orders.create(request.requestId(), clientId, request.marketId(),
@@ -61,13 +71,33 @@ public class CheckoutService {
                     long part = orders.createPart(order, stallId);
                     items.forEach(item -> orders.addItem(part, item));
                 });
+                if (request.rewardId() != null) {
+                    reserved.set(order);
+                    redeem(order, clientId, request.rewardId(), parts, total);
+                }
                 return order;
             });
             log.info("event=order_placed orderId={} clientId={}", id, clientId);
             return views.forClient(orders.find(id).orElseThrow(), true);
         } catch (DuplicateKeyException repeated) {
             return same(orders.findByRequest(request.requestId()).orElseThrow(() -> repeated), clientId);
+        } catch (RuntimeException failure) {
+            // Si no quedó claro que los puntos se apartaron, se pide devolverlos; no pasa nada si no lo estaban.
+            if (reserved.get() != null) {
+                outbox.add(OrderEvent.Type.REDEMPTION_CANCELLED, reserved.get(), clientId, List.of());
+            }
+            throw failure;
         }
+    }
+
+    private void redeem(long orderId, long clientId, long rewardId, Map<Long, List<Item>> parts,
+            BigDecimal total) {
+        var amounts = new LinkedHashMap<Long, BigDecimal>();
+        parts.forEach((stallId, items) -> amounts.put(stallId,
+                items.stream().map(CheckoutService::subtotal).reduce(BigDecimal.ZERO, BigDecimal::add)));
+        var redemption = rewards.redeem(orderId, clientId, rewardId, amounts);
+        orders.setDiscount(orderId, redemption.stallId(), redemption.discount(),
+                total.subtract(redemption.discount()));
     }
 
     static BigDecimal subtotal(Item item) {

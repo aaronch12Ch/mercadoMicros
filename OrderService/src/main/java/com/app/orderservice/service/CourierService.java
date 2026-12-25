@@ -1,12 +1,16 @@
 package com.app.orderservice.service;
 
 import com.app.orderservice.dto.CourierViews;
+import com.app.orderservice.event.OrderEvent;
 import com.app.orderservice.exception.ApiException;
 import com.app.orderservice.model.Assignment;
+import com.app.orderservice.model.Item;
+import com.app.orderservice.model.Order;
 import com.app.orderservice.model.OrderStatus;
 import com.app.orderservice.model.PartStatus;
 import com.app.orderservice.repository.CourierRepository;
 import com.app.orderservice.repository.OrderRepository;
+import com.app.orderservice.repository.OutboxRepository;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -30,8 +34,11 @@ public class CourierService {
     private final CourierRepository couriers;
     private final OrderRepository orders;
     private final TransactionTemplate transaction;
+    private final OutboxRepository outbox;
 
-    CourierService(CourierRepository couriers, OrderRepository orders, TransactionTemplate transaction) {
+    CourierService(CourierRepository couriers, OrderRepository orders, TransactionTemplate transaction,
+            OutboxRepository outbox) {
+        this.outbox = outbox;
         this.couriers = couriers;
         this.orders = orders;
         this.transaction = transaction;
@@ -95,6 +102,7 @@ public class CourierService {
                     code.getBytes(StandardCharsets.UTF_8));
             if (right) {
                 couriers.setStatus(orderId, OrderStatus.DELIVERED);
+                announceDelivery(orderId, order.clientId());
                 return true;
             }
             int attempts = order.codeAttempts() + 1;
@@ -114,14 +122,29 @@ public class CourierService {
         return new CourierViews.Tracking(order.clientId(), order.courierId(), order.status());
     }
 
+    // Los puntos salen de lo que se pagó en cada local, sin el envío.
+    private void announceDelivery(long orderId, long clientId) {
+        var order = orders.find(orderId).orElseThrow(CourierService::missing);
+        var stalls = orders.parts(orderId).stream()
+                .filter(part -> part.status() != PartStatus.REJECTED)
+                .map(part -> new OrderEvent.StallAmount(part.stallId(),
+                        paid(order, part.stallId(), orders.items(part.id()))))
+                .toList();
+        outbox.add(OrderEvent.Type.DELIVERED, orderId, clientId, stalls);
+    }
+
+    private static BigDecimal paid(Order order, long stallId, List<Item> items) {
+        var amount = items.stream().map(CheckoutService::subtotal).reduce(BigDecimal.ZERO, BigDecimal::add);
+        return Long.valueOf(stallId).equals(order.discountStallId()) ? amount.subtract(order.discount()) : amount;
+    }
+
     private CourierViews.Delivery view(long orderId) {
         var order = orders.find(orderId).orElseThrow(CourierService::missing);
         var stops = orders.parts(orderId).stream()
                 .filter(part -> part.status() != PartStatus.REJECTED)
                 .map(part -> {
                     var items = orders.items(part.id());
-                    var amount = items.stream().map(CheckoutService::subtotal).reduce(BigDecimal.ZERO, BigDecimal::add);
-                    return new CourierViews.Stop(part.stallId(), amount, items);
+                    return new CourierViews.Stop(part.stallId(), paid(order, part.stallId(), items), items);
                 })
                 .toList();
         return new CourierViews.Delivery(order.id(), order.marketId(), order.status(), order.deliveryAddress(),

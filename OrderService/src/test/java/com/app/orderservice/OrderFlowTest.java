@@ -2,14 +2,18 @@ package com.app.orderservice;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.app.orderservice.event.EventBus;
+import com.app.orderservice.event.OutboxPublisher;
 import com.app.orderservice.exception.ApiException;
 import com.app.orderservice.security.SessionRegistry;
+import com.app.orderservice.service.Rewards;
 import com.app.orderservice.service.Shop;
 import java.math.BigDecimal;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -32,7 +36,8 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
-        "CATALOG_URL=http://localhost:1", "MARKET_URL=http://localhost:1"})
+        "CATALOG_URL=http://localhost:1", "MARKET_URL=http://localhost:1", "REWARD_URL=http://localhost:1",
+        "EVENT_DELAY=PT1H"})
 @Import(OrderFlowTest.Fakes.class)
 class OrderFlowTest {
 
@@ -43,6 +48,7 @@ class OrderFlowTest {
     static final Map<Long, Shop.Offer> offers = new HashMap<>();
     static boolean shopDown;
     static boolean stallClosed;
+    static final List<String> published = new ArrayList<>();
 
     @TestConfiguration
     static class Fakes {
@@ -51,6 +57,24 @@ class OrderFlowTest {
         @Primary
         SessionRegistry testSessions() {
             return token -> true;
+        }
+
+        @Bean
+        @Primary
+        EventBus testBus() {
+            return (type, payload) -> published.add(type + " " + payload);
+        }
+
+        // El premio 1 es del local 1 y descuenta 10 pesos; con cualquier otro no alcanzan los puntos.
+        @Bean
+        @Primary
+        Rewards testRewards() {
+            return (orderId, clientId, rewardId, amounts) -> {
+                if (rewardId != 1) {
+                    throw new ApiException(HttpStatus.CONFLICT, "No te alcanzan los puntos.");
+                }
+                return new Rewards.Redemption(1, new BigDecimal("10.00"));
+            };
         }
 
         // Mercado 1: locales 1 y 2. La oferta 30 es de un local de otro mercado.
@@ -92,6 +116,8 @@ class OrderFlowTest {
 
     @Autowired
     private JdbcClient jdbc;
+    @Autowired
+    private OutboxPublisher publisher;
     @Value("${local.server.port}")
     private int port;
 
@@ -104,7 +130,8 @@ class OrderFlowTest {
         offer(20, 2, "Piña", "PIECE", "40.00", true);
         offer(30, 9, "Chile", "KILOGRAM", "50.00", true);
         offer(40, 1, "Cebolla", "KILOGRAM", "20.00", false);
-        for (var table : List.of("order_items", "stall_orders", "orders")) {
+        published.clear();
+        for (var table : List.of("outbox_events", "order_items", "stall_orders", "orders")) {
             jdbc.sql("DELETE FROM " + table).update();
         }
     }
@@ -255,6 +282,48 @@ class OrderFlowTest {
         assertThat(service("GET", "/internal/couriers/41/order", null).statusCode()).isEqualTo(404);
         assertThat(send("GET", "/internal/orders/" + order + "/tracking", null, client()).statusCode())
                 .isEqualTo(403);
+    }
+
+    @Test
+    void appliesARewardAndTellsWhenItMustBeReturned() throws Exception {
+        var refused = send("POST", "/api/v1/orders", withReward(2, line(10, "2", "32")), client());
+        assertThat(refused.statusCode()).isEqualTo(409);
+        assertThat(jdbc.sql("SELECT count(*) FROM orders").query(Integer.class).single()).isZero();
+        publisher.publish();
+        published.clear();
+
+        var placed = send("POST", "/api/v1/orders", withReward(1, line(10, "2", "32"), line(20, "1", "40")),
+                client());
+        // 64 + 40 + 25 - 10
+        assertThat(placed.body()).contains("\"total\":119.00", "\"discount\":10.00");
+        var order = id(placed.body());
+        reject(firstWorker, part(order, 1));
+        assertThat(get("/api/v1/orders/" + order, client()).body()).contains("\"discount\":0");
+        var carried = send("POST", "/api/v1/orders/" + order + "/continue", null, client());
+        assertThat(carried.body()).contains("\"total\":65.00");
+        publisher.publish();
+        publisher.publish();
+        assertThat(published).singleElement().asString().startsWith("REDEMPTION_CANCELLED ");
+    }
+
+    @Test
+    void announcesWhatWasPaidAtEachStallOnDelivery() throws Exception {
+        var placed = send("POST", "/api/v1/orders", withReward(1, line(10, "2", "32")), client());
+        var order = id(placed.body());
+        act(firstWorker, part(order, 1), "accept");
+        act(firstWorker, part(order, 1), "ready");
+        courier(order, "take", 40, ",\"marketIds\":[1]");
+        courier(order, "pickup", 40, "");
+        var code = jdbc.sql("SELECT delivery_code FROM orders WHERE id = ?").param(order).query(String.class).single();
+        courier(order, "complete", 40, ",\"code\":\"" + code + "\"");
+        publisher.publish();
+        assertThat(published).singleElement().asString()
+                .startsWith("DELIVERED ").contains("\"stallId\"", "54.00");
+    }
+
+    private static String withReward(long reward, String... lines) {
+        var body = order(UUID.randomUUID(), 1, lines);
+        return body.substring(0, body.length() - 1) + ",\"rewardId\":" + reward + "}";
     }
 
     private HttpResponse<String> courier(long order, String action, long courier, String extra) throws Exception {
