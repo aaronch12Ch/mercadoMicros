@@ -1,5 +1,6 @@
 package com.app.marketservice.controller;
 
+import com.app.marketservice.model.MarketSummary;
 import com.app.marketservice.repository.MarketRepository;
 import java.util.List;
 import java.util.Map;
@@ -32,6 +33,20 @@ public class InternalController {
                 .map(fee -> ResponseEntity.ok(Map.<String, Object>of(
                         "deliveryFee", fee, "stalls", markets.stallStates(marketId))))
                 .orElseGet(() -> ResponseEntity.notFound().build());
+    }
+
+    @GetMapping("/internal/zones/{zoneId}/markets")
+    @PreAuthorize("hasRole('SERVICE')")
+    ResponseEntity<List<MarketSummary>> zoneMarkets(@PathVariable long zoneId) {
+        return markets.zoneExists(zoneId)
+                ? ResponseEntity.ok(markets.summaries(zoneId))
+                : ResponseEntity.notFound().build();
+    }
+
+    @GetMapping("/internal/markets/{marketId}/summary")
+    @PreAuthorize("hasRole('SERVICE')")
+    ResponseEntity<MarketSummary> summary(@PathVariable long marketId) {
+        return ResponseEntity.of(markets.summary(marketId));
     }
 
     @GetMapping("/internal/members/{userId}")

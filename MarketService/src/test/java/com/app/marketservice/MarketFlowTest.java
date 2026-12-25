@@ -207,6 +207,18 @@ class MarketFlowTest {
         assertThat(send(request).body()).contains("\"deliveryFee\":25", "\"id\":" + id, "\"open\":false");
     }
 
+    @Test
+    void describesMarketsForCouriers() throws Exception {
+        var market = createMarket();
+        var stall = createStall(market, "7");
+        var request = HttpRequest.newBuilder(uri("/internal/markets/" + market + "/summary"))
+                .header("X-Service-Secret", "service-test").build();
+        assertThat(send(request).body()).contains("\"id\":" + stall, "\"number\":\"7\"", "\"address\"");
+        var missing = HttpRequest.newBuilder(uri("/internal/zones/999999/markets"))
+                .header("X-Service-Secret", "service-test").build();
+        assertThat(send(missing).statusCode()).isEqualTo(404);
+    }
+
     private long createMarket() throws Exception {
         var zone = send("POST", "/api/v1/zones", "{\"name\":\"Centro\",\"deliveryFee\":25}", admin());
         assertThat(zone.statusCode()).isEqualTo(201);

@@ -1,6 +1,6 @@
 # appMercado: backend
 
-Diez microservicios con Spring Boot 4.2 y Java 25. **Fases 1 y 2:** estructura, tablas, entorno local, registro, acceso en dos pasos, sesiones, contraseñas, invitaciones y usuarios. **Fase 3:** zonas, mercados, locales y trabajadores. **Fase 4:** productos, precios por calidad, historial e imágenes. **Fase 5:** pedidos. Los demás servicios solo responden `/actuator/health`.
+Diez microservicios con Spring Boot 4.2 y Java 25. **Fases 1 y 2:** estructura, tablas, entorno local, registro, acceso en dos pasos, sesiones, contraseñas, invitaciones y usuarios. **Fase 3:** zonas, mercados, locales y trabajadores. **Fase 4:** productos, precios por calidad, historial e imágenes. **Fase 5:** pedidos. **Fase 6:** reparto y ubicación. Los demás servicios solo responden `/actuator/health`.
 
 ## En tu PC
 
@@ -94,6 +94,20 @@ El historial se escribe en MongoDB unos segundos después del cambio; si Mongo e
 | `POST stall-orders/{id}/accept`, `ready`, `reject` | Trabajador | Cambia su parte; `reject` pide `reason` |
 
 `requestId` es un UUID que genera el navegador: repetirlo devuelve el mismo pedido. Si el precio cambió desde que se vio, responde `409` con el precio actual.
+
+## Reparto
+
+| Ruta (`/api/v1/deliveries/...`) | Quién | Hace |
+|---|---|---|
+| `GET`, `PUT availability` | Repartidor | `available` y `zoneId` |
+| `GET available` | Repartidor disponible | Pedidos listos de su zona, sin dirección |
+| `POST {id}/take`, `release` | Repartidor | Toma el pedido o lo suelta antes de recogerlo |
+| `POST {id}/pickup`, `complete` | Repartidor | Recoge; entrega con el `code` del cliente |
+| `GET current` | Repartidor | Dirección, total a cobrar y lo que paga en cada local |
+| `POST {id}/location` | Repartidor del pedido | `latitude`, `longitude` |
+| `GET {id}/location` | Cliente del pedido y administrador | Última posición, solo con el pedido en curso |
+
+OrderService decide quién lleva cada pedido, así que dos repartidores no pueden quedarse con el mismo. Tras 5 códigos incorrectos se espera 15 minutos. La posición actual vive 10 minutos en Redis y el recorrido 30 días en MongoDB.
 
 ## Bases de datos en Neon
 

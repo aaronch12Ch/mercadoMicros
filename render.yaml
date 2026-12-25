@@ -27,6 +27,8 @@ services:
         sync: false
       - key: ORDER_URL
         sync: false
+      - key: DELIVERY_URL
+        sync: false
   - type: web
     name: mercado-auth-service
     runtime: docker
@@ -155,6 +157,20 @@ services:
     autoDeployTrigger: "off"
     envVars:
       - key: MONGO_URL
+        sync: false
+      - key: REDIS_URL
+        sync: false
+      - key: AUTH_URL
+        sync: false
+      - key: JWT_ISSUER
+        sync: false
+      - key: JWT_AUDIENCE
+        sync: false
+      - key: SERVICE_CLIENT_SECRET
+        sync: false
+      - key: ORDER_URL
+        sync: false
+      - key: MARKET_URL
         sync: false
   - type: web
     name: mercado-reward-service

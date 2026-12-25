@@ -2,6 +2,7 @@ package com.app.marketservice.repository;
 
 import com.app.marketservice.dto.Requests;
 import com.app.marketservice.model.Market;
+import com.app.marketservice.model.MarketSummary;
 import com.app.marketservice.model.Stall;
 import com.app.marketservice.model.StallState;
 import com.app.marketservice.model.Zone;
@@ -138,6 +139,24 @@ public class MarketRepository {
     public List<StallState> stallStates(long marketId) {
         return jdbc.sql("SELECT id, open FROM stalls WHERE market_id = ?")
                 .param(marketId).query(StallState.class).list();
+    }
+
+    public boolean zoneExists(long zoneId) {
+        return jdbc.sql("SELECT EXISTS (SELECT 1 FROM zones WHERE id = ?)")
+                .param(zoneId).query(Boolean.class).single();
+    }
+
+    public List<MarketSummary> summaries(long zoneId) {
+        return jdbc.sql("SELECT id FROM markets WHERE zone_id = ? ORDER BY id")
+                .param(zoneId).query(Long.class).list().stream()
+                .flatMap(id -> summary(id).stream())
+                .toList();
+    }
+
+    public Optional<MarketSummary> summary(long marketId) {
+        return market(marketId).map(found -> new MarketSummary(found.id(), found.name(), found.address(),
+                jdbc.sql("SELECT id, name, number FROM stalls WHERE market_id = ? ORDER BY id")
+                        .param(marketId).query(MarketSummary.Spot.class).list()));
     }
 
     public List<String> usedImages(Collection<String> keys) {

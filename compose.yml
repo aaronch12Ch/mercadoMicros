@@ -44,6 +44,7 @@ services:
       CATALOG_URL: http://catalog-service:8083
       MEDIA_URL: http://media-service:8087
       ORDER_URL: http://order-service:8084
+      DELIVERY_URL: http://delivery-service:8085
       REDIS_URL: redis://redis:6379
       GATEWAY_SECRET: local-only-gateway
     ports: ["127.0.0.1:8080:8080"]
@@ -134,6 +135,16 @@ services:
     build:
       context: .
       dockerfile: DeliveryService/Dockerfile
+    environment:
+      MONGO_URL: mongodb://mongo:27017/delivery
+      REDIS_URL: redis://redis:6379
+      AUTH_URL: http://auth-service:8081
+      JWT_ISSUER: app-mercado
+      JWT_AUDIENCE: app-mercado-web
+      SERVICE_CLIENT_SECRET: local-only-service
+      ORDER_URL: http://order-service:8084
+      MARKET_URL: http://market-service:8082
+    depends_on: [mongo, redis]
 
   reward-service:
     profiles: [apps]

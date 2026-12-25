@@ -217,6 +217,61 @@ class OrderFlowTest {
                 .statusCode()).isEqualTo(403);
     }
 
+    @Test
+    void oneCourierTakesAReadyOrderAndDeliversItWithTheCode() throws Exception {
+        var placed = place(UUID.randomUUID(), 1, line(10, "2", "32"));
+        var order = id(placed.body());
+        var code = jdbc.sql("SELECT delivery_code FROM orders WHERE id = ?").param(order).query(String.class).single();
+        assertThat(courier(order, "take", 40, ",\"marketIds\":[1]").statusCode()).isEqualTo(409);
+        act(firstWorker, part(order, 1), "accept");
+        act(firstWorker, part(order, 1), "ready");
+
+        assertThat(service("POST", "/internal/orders/available", "{\"marketIds\":[1]}").body())
+                .contains("\"orderId\":" + order).doesNotContain("Calle 5");
+        assertThat(courier(order, "take", 40, ",\"marketIds\":[2]").statusCode()).isEqualTo(404);
+        assertThat(courier(order, "take", 40, ",\"marketIds\":[1]").body())
+                .contains("Calle 5", "\"amount\":64.00").doesNotContain(code + "\"");
+        assertThat(courier(order, "take", 41, ",\"marketIds\":[1]").statusCode()).isEqualTo(409);
+        assertThat(courier(order, "pickup", 41, "").statusCode()).isEqualTo(404);
+        assertThat(courier(order, "release", 40, "").statusCode()).isEqualTo(204);
+        courier(order, "take", 41, ",\"marketIds\":[1]");
+
+        var second = id(place(UUID.randomUUID(), 1, line(10, "1", "32")).body());
+        act(firstWorker, part(second, 1), "accept");
+        act(firstWorker, part(second, 1), "ready");
+        assertThat(courier(second, "take", 41, ",\"marketIds\":[1]").body()).contains("en curso");
+
+        var right = ",\"code\":\"" + code + "\"";
+        var wrong = ",\"code\":\"" + (code.equals("0000") ? "0001" : "0000") + "\"";
+        assertThat(courier(order, "complete", 41, right).statusCode()).isEqualTo(409);
+        courier(order, "pickup", 41, "");
+        assertThat(courier(order, "release", 41, "").statusCode()).isEqualTo(409);
+        for (int attempt = 0; attempt < 5; attempt++) {
+            assertThat(courier(order, "complete", 41, wrong).statusCode()).isEqualTo(409);
+        }
+        assertThat(courier(order, "complete", 41, right).statusCode()).isEqualTo(429);
+        jdbc.sql("UPDATE orders SET code_blocked_until = now() - interval '1 second'").update();
+        assertThat(courier(order, "complete", 41, right).body()).contains("\"status\":\"DELIVERED\"");
+        assertThat(service("GET", "/internal/couriers/41/order", null).statusCode()).isEqualTo(404);
+        assertThat(send("GET", "/internal/orders/" + order + "/tracking", null, client()).statusCode())
+                .isEqualTo(403);
+    }
+
+    private HttpResponse<String> courier(long order, String action, long courier, String extra) throws Exception {
+        return service("POST", "/internal/orders/" + order + "/" + action, "{\"courierId\":" + courier + extra + "}");
+    }
+
+    private HttpResponse<String> service(String method, String path, String body) throws Exception {
+        var request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
+                .header("X-Service-Secret", "service-test")
+                .header("Content-Type", "application/json")
+                .method(method, body == null ? HttpRequest.BodyPublishers.noBody()
+                        : HttpRequest.BodyPublishers.ofString(body));
+        try (var http = HttpClient.newHttpClient()) {
+            return http.send(request.build(), HttpResponse.BodyHandlers.ofString());
+        }
+    }
+
     private static void offer(long id, long stall, String name, String unit, String price, boolean available) {
         offers.put(id, new Shop.Offer(id, stall, name, unit, "FIRST", new BigDecimal(price), available));
     }
