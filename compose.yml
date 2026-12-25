@@ -43,6 +43,7 @@ services:
       MARKET_URL: http://market-service:8082
       CATALOG_URL: http://catalog-service:8083
       MEDIA_URL: http://media-service:8087
+      ORDER_URL: http://order-service:8084
       REDIS_URL: redis://redis:6379
       GATEWAY_SECRET: local-only-gateway
     ports: ["127.0.0.1:8080:8080"]
@@ -117,6 +118,13 @@ services:
       DB_URL: jdbc:postgresql://postgres:5432/orders
       DB_USERNAME: orders_app
       DB_PASSWORD: local-only-password
+      REDIS_URL: redis://redis:6379
+      AUTH_URL: http://auth-service:8081
+      JWT_ISSUER: app-mercado
+      JWT_AUDIENCE: app-mercado-web
+      SERVICE_CLIENT_SECRET: local-only-service
+      MARKET_URL: http://market-service:8082
+      CATALOG_URL: http://catalog-service:8083
     depends_on:
       postgres:
         condition: service_healthy

@@ -1,6 +1,6 @@
 # appMercado: backend
 
-Diez microservicios con Spring Boot 4.2 y Java 25. **Fases 1 y 2:** estructura, tablas, entorno local, registro, acceso en dos pasos, sesiones, contraseñas, invitaciones y usuarios. **Fase 3:** zonas, mercados, locales y trabajadores. **Fase 4:** productos, precios por calidad, historial e imágenes. Los demás servicios solo responden `/actuator/health`.
+Diez microservicios con Spring Boot 4.2 y Java 25. **Fases 1 y 2:** estructura, tablas, entorno local, registro, acceso en dos pasos, sesiones, contraseñas, invitaciones y usuarios. **Fase 3:** zonas, mercados, locales y trabajadores. **Fase 4:** productos, precios por calidad, historial e imágenes. **Fase 5:** pedidos. Los demás servicios solo responden `/actuator/health`.
 
 ## En tu PC
 
@@ -82,6 +82,19 @@ Para editar un local se envía la `version` que se leyó; si alguien guardó ant
 
 El historial se escribe en MongoDB unos segundos después del cambio; si Mongo está caído, espera en PostgreSQL. Las imágenes que nada usa durante 24 horas se borran; antes se pregunta a catálogo y mercados, y si alguno no responde no se borra nada.
 
+## Pedidos
+
+| Ruta (`/api/v1/...`) | Quién | Hace |
+|---|---|---|
+| `POST orders` | Cliente | `requestId`, `marketId`, `address` e `items` (`stallProductId`, `quantity`, `expectedPrice`) |
+| `GET orders`, `orders/{id}` | Cliente (los suyos) y administrador | Consulta; el código de entrega solo lo ve el cliente |
+| `POST orders/{id}/continue` | Cliente | Sigue sin la parte rechazada |
+| `POST orders/{id}/cancel` | Cliente antes de que preparen o tras un rechazo; administrador con `reason` | Cancela |
+| `GET stall-orders` | Trabajador | Las partes de su local |
+| `POST stall-orders/{id}/accept`, `ready`, `reject` | Trabajador | Cambia su parte; `reject` pide `reason` |
+
+`requestId` es un UUID que genera el navegador: repetirlo devuelve el mismo pedido. Si el precio cambió desde que se vio, responde `409` con el precio actual.
+
 ## Bases de datos en Neon
 
 1. Crea un proyecto en Neon con PostgreSQL 18, en la misma región que usarás en Render.
@@ -129,6 +142,7 @@ Van en el `.env` de `MediaService` (local) o en el panel de Render. No se escrib
 
 ## Pendiente
 
+- Direcciones guardadas del cliente; hoy cada pedido lleva la dirección escrita.
 - Quitar de su local al trabajador que se elimina o cambia de rol (llega con los eventos). Ya no puede entrar como trabajador, pero la asignación queda.
 - Historial de cambios de usuarios (llega con AuditService).
 - Circuit breaker en las llamadas entre servicios.

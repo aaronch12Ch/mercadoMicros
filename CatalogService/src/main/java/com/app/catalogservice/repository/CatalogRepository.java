@@ -79,6 +79,13 @@ public class CatalogRepository {
         return jdbc.sql(offers + "WHERE s.id = ?").param(id).query(Offer.class).optional();
     }
 
+    public List<Offer> offersById(Collection<Long> ids) {
+        if (ids.isEmpty()) {
+            return List.of();
+        }
+        return jdbc.sql(offers + "WHERE s.id IN (:ids)").param("ids", ids).query(Offer.class).list();
+    }
+
     public long createOffer(long stallId, Requests.Offer offer) {
         return jdbc.sql("""
                 INSERT INTO stall_products (stall_id, product_id, quality, price, available)

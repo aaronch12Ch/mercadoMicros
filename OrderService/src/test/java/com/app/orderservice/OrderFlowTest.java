@@ -1,0 +1,288 @@
+package com.app.orderservice;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.app.orderservice.exception.ApiException;
+import com.app.orderservice.security.SessionRegistry;
+import com.app.orderservice.service.Shop;
+import java.math.BigDecimal;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.regex.Pattern;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
+import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
+        "CATALOG_URL=http://localhost:1", "MARKET_URL=http://localhost:1"})
+@Import(OrderFlowTest.Fakes.class)
+class OrderFlowTest {
+
+    private static final long client = 30;
+    private static final long otherClient = 31;
+    private static final long firstWorker = 20;
+    private static final long secondWorker = 21;
+    static final Map<Long, Shop.Offer> offers = new HashMap<>();
+    static boolean shopDown;
+    static boolean stallClosed;
+
+    @TestConfiguration
+    static class Fakes {
+
+        @Bean
+        @Primary
+        SessionRegistry testSessions() {
+            return token -> true;
+        }
+
+        // Mercado 1: locales 1 y 2. La oferta 30 es de un local de otro mercado.
+        @Bean
+        @Primary
+        Shop testShop() {
+            return new Shop() {
+                @Override
+                public Optional<Market> market(long marketId) {
+                    if (shopDown) {
+                        throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "Sin respuesta");
+                    }
+                    return marketId == 1
+                            ? Optional.of(new Market(new BigDecimal("25.00"),
+                                    List.of(new Stall(1, true), new Stall(2, !stallClosed))))
+                            : Optional.empty();
+                }
+
+                @Override
+                public List<Offer> offers(List<Long> ids) {
+                    return ids.stream().map(offers::get).filter(Objects::nonNull).toList();
+                }
+
+                @Override
+                public Optional<Long> stallOf(long userId) {
+                    if (userId == firstWorker) {
+                        return Optional.of(1L);
+                    }
+                    return userId == secondWorker ? Optional.of(2L) : Optional.empty();
+                }
+            };
+        }
+    }
+
+    @DynamicPropertySource
+    static void properties(DynamicPropertyRegistry registry) {
+        TestSupport.properties(registry);
+    }
+
+    @Autowired
+    private JdbcClient jdbc;
+    @Value("${local.server.port}")
+    private int port;
+
+    @BeforeEach
+    void clean() {
+        shopDown = false;
+        stallClosed = false;
+        offers.clear();
+        offer(10, 1, "Jitomate", "KILOGRAM", "32.00", true);
+        offer(20, 2, "Piña", "PIECE", "40.00", true);
+        offer(30, 9, "Chile", "KILOGRAM", "50.00", true);
+        offer(40, 1, "Cebolla", "KILOGRAM", "20.00", false);
+        for (var table : List.of("order_items", "stall_orders", "orders")) {
+            jdbc.sql("DELETE FROM " + table).update();
+        }
+    }
+
+    @Test
+    void chargesTheCatalogPriceAndSplitsByStall() throws Exception {
+        var response = place(UUID.randomUUID(), 1, line(10, "1.5", "32"), line(20, "2", "40"));
+        assertThat(response.statusCode()).isEqualTo(201);
+        // 1.5 x 32 + 2 x 40 + 25 de envío
+        assertThat(response.body()).contains("\"total\":153.00", "\"status\":\"PLACED\"", "\"deliveryCode\":\"");
+        assertThat(jdbc.sql("SELECT count(*) FROM stall_orders").query(Integer.class).single()).isEqualTo(2);
+
+        offer(10, 1, "Jitomate", "KILOGRAM", "99.00", true);
+        var id = id(response.body());
+        assertThat(get("/api/v1/orders/" + id, client()).body()).contains("\"unitPrice\":32.00");
+    }
+
+    @Test
+    void rejectsCartsThatCannotBeSold() throws Exception {
+        assertThat(place(UUID.randomUUID(), 1, line(10, "1", "31")).statusCode()).isEqualTo(409);
+        assertThat(place(UUID.randomUUID(), 1, line(40, "1", "20")).statusCode()).isEqualTo(409);
+        assertThat(place(UUID.randomUUID(), 1, line(99, "1", "20")).statusCode()).isEqualTo(409);
+        assertThat(place(UUID.randomUUID(), 1, line(30, "1", "50")).statusCode()).isEqualTo(400);
+        assertThat(place(UUID.randomUUID(), 1, line(20, "1.5", "40")).statusCode()).isEqualTo(400);
+        assertThat(place(UUID.randomUUID(), 1, line(10, "0", "32")).statusCode()).isEqualTo(400);
+        assertThat(place(UUID.randomUUID(), 1, line(10, "1", "32"), line(10, "1", "32")).statusCode())
+                .isEqualTo(400);
+        stallClosed = true;
+        assertThat(place(UUID.randomUUID(), 1, line(20, "1", "40")).statusCode()).isEqualTo(409);
+        shopDown = true;
+        assertThat(place(UUID.randomUUID(), 1, line(10, "1", "32")).statusCode()).isEqualTo(503);
+        assertThat(jdbc.sql("SELECT count(*) FROM orders").query(Integer.class).single()).isZero();
+    }
+
+    @Test
+    void aRepeatedSendDoesNotDuplicateTheOrder() throws Exception {
+        var request = UUID.randomUUID();
+        var first = id(place(request, 1, line(10, "1", "32")).body());
+        assertThat(id(place(request, 1, line(10, "1", "32")).body())).isEqualTo(first);
+        var stolen = send("POST", "/api/v1/orders", order(request, 1, line(10, "1", "32")),
+                TestSupport.token(otherClient, "CLIENT"));
+        assertThat(stolen.statusCode()).isEqualTo(409);
+        assertThat(jdbc.sql("SELECT count(*) FROM orders").query(Integer.class).single()).isEqualTo(1);
+    }
+
+    @Test
+    void movesThroughPreparationUntilReady() throws Exception {
+        var order = id(place(UUID.randomUUID(), 1, line(10, "1", "32"), line(20, "1", "40")).body());
+        var first = part(order, 1);
+        var second = part(order, 2);
+        assertThat(act(firstWorker, first, "ready").statusCode()).isEqualTo(409);
+        assertThat(act(firstWorker, first, "accept").body()).contains("\"orderStatus\":\"PREPARING\"");
+        assertThat(cancel(order, client(), null).statusCode()).isEqualTo(409);
+        assertThat(act(firstWorker, first, "ready").body()).contains("\"orderStatus\":\"PREPARING\"");
+        act(secondWorker, second, "accept");
+        assertThat(act(secondWorker, second, "ready").body()).contains("\"orderStatus\":\"READY\"");
+    }
+
+    @Test
+    void theClientDecidesAfterARejection() throws Exception {
+        var order = id(place(UUID.randomUUID(), 1, line(10, "1", "32"), line(20, "1", "40")).body());
+        act(firstWorker, part(order, 1), "accept");
+        act(firstWorker, part(order, 1), "ready");
+        var reason = "{\"reason\":\"Sin producto\"}";
+        var path = "/api/v1/stall-orders/" + part(order, 2) + "/reject";
+        assertThat(send("POST", path, reason, TestSupport.token(secondWorker, "WORKER")).statusCode())
+                .isEqualTo(200);
+        assertThat(get("/api/v1/orders/" + order, client()).body())
+                .contains("\"decisionPending\":true", "\"status\":\"PREPARING\"");
+
+        var carried = send("POST", "/api/v1/orders/" + order + "/continue", null, client());
+        assertThat(carried.body()).contains("\"total\":57.00", "\"status\":\"READY\"", "\"decisionPending\":false");
+    }
+
+    @Test
+    void theClientMayCancelInsteadAndARejectionOfEverythingCancels() throws Exception {
+        var both = id(place(UUID.randomUUID(), 1, line(10, "1", "32"), line(20, "1", "40")).body());
+        act(firstWorker, part(both, 1), "accept");
+        reject(secondWorker, part(both, 2));
+        assertThat(cancel(both, client(), null).body()).contains("\"status\":\"CANCELLED\"");
+        assertThat(act(firstWorker, part(both, 1), "ready").statusCode()).isEqualTo(409);
+
+        var single = id(place(UUID.randomUUID(), 1, line(10, "1", "32")).body());
+        reject(firstWorker, part(single, 1));
+        assertThat(get("/api/v1/orders/" + single, client()).body()).contains("\"status\":\"CANCELLED\"");
+    }
+
+    @Test
+    void nobodySeesOrChangesWhatIsNotTheirs() throws Exception {
+        var order = id(place(UUID.randomUUID(), 1, line(10, "1", "32")).body());
+        var path = "/api/v1/orders/" + order;
+        var other = TestSupport.token(otherClient, "CLIENT");
+        assertThat(get(path, other).statusCode()).isEqualTo(404);
+        assertThat(cancel(order, other, null).statusCode()).isEqualTo(404);
+        assertThat(get("/api/v1/orders", other).body()).isEqualTo("[]");
+        assertThat(act(secondWorker, part(order, 1), "accept").statusCode()).isEqualTo(404);
+
+        var stallView = get("/api/v1/stall-orders", TestSupport.token(firstWorker, "WORKER")).body();
+        assertThat(stallView).contains("Jitomate").doesNotContain("Calle 5", "deliveryCode", "total");
+        var admin = TestSupport.token(1, "ADMIN");
+        assertThat(get(path, admin).body()).contains("\"deliveryCode\":null");
+        assertThat(cancel(order, admin, null).statusCode()).isEqualTo(400);
+        assertThat(cancel(order, admin, "Fraude").statusCode()).isEqualTo(200);
+
+        assertThat(get(path, null).statusCode()).isEqualTo(401);
+        for (var role : List.of("COURIER", "WORKER")) {
+            assertThat(get("/api/v1/orders", TestSupport.token(firstWorker, role)).statusCode()).isEqualTo(403);
+        }
+        assertThat(send("POST", "/api/v1/orders", order(UUID.randomUUID(), 1, line(10, "1", "32")), admin)
+                .statusCode()).isEqualTo(403);
+    }
+
+    private static void offer(long id, long stall, String name, String unit, String price, boolean available) {
+        offers.put(id, new Shop.Offer(id, stall, name, unit, "FIRST", new BigDecimal(price), available));
+    }
+
+    private static String line(long offer, String quantity, String price) {
+        return """
+                {"stallProductId":%d,"quantity":%s,"expectedPrice":%s}""".formatted(offer, quantity, price);
+    }
+
+    private static String order(UUID request, long market, String... lines) {
+        return """
+                {"requestId":"%s","marketId":%d,"address":"Calle 5","items":[%s]}"""
+                .formatted(request, market, String.join(",", lines));
+    }
+
+    private HttpResponse<String> place(UUID request, long market, String... lines) throws Exception {
+        return send("POST", "/api/v1/orders", order(request, market, lines), client());
+    }
+
+    private long part(long order, long stall) {
+        return jdbc.sql("SELECT id FROM stall_orders WHERE order_id = ? AND stall_id = ?")
+                .params(order, stall).query(Long.class).single();
+    }
+
+    private HttpResponse<String> act(long worker, long part, String action) throws Exception {
+        return send("POST", "/api/v1/stall-orders/" + part + "/" + action, null,
+                TestSupport.token(worker, "WORKER"));
+    }
+
+    private void reject(long worker, long part) throws Exception {
+        var response = send("POST", "/api/v1/stall-orders/" + part + "/reject", "{\"reason\":\"Sin producto\"}",
+                TestSupport.token(worker, "WORKER"));
+        assertThat(response.statusCode()).isEqualTo(200);
+    }
+
+    private HttpResponse<String> cancel(long order, String token, String reason) throws Exception {
+        var body = reason == null ? null : "{\"reason\":\"" + reason + "\"}";
+        return send("POST", "/api/v1/orders/" + order + "/cancel", body, token);
+    }
+
+    private HttpResponse<String> get(String path, String token) throws Exception {
+        return send("GET", path, null, token);
+    }
+
+    private static String client() {
+        return TestSupport.token(client, "CLIENT");
+    }
+
+    private static long id(String json) {
+        var match = Pattern.compile("\"id\":([0-9]+)").matcher(json);
+        assertThat(match.find()).as(json).isTrue();
+        return Long.parseLong(match.group(1));
+    }
+
+    private HttpResponse<String> send(String method, String path, String body, String token) throws Exception {
+        var request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
+                .method(method, body == null ? HttpRequest.BodyPublishers.noBody()
+                        : HttpRequest.BodyPublishers.ofString(body));
+        if (body != null) {
+            request.header("Content-Type", "application/json");
+        }
+        if (token != null) {
+            request.header("Authorization", "Bearer " + token);
+        }
+        try (var http = HttpClient.newHttpClient()) {
+            return http.send(request.build(), HttpResponse.BodyHandlers.ofString());
+        }
+    }
+}

@@ -3,7 +3,9 @@ package com.app.marketservice.repository;
 import com.app.marketservice.dto.Requests;
 import com.app.marketservice.model.Market;
 import com.app.marketservice.model.Stall;
+import com.app.marketservice.model.StallState;
 import com.app.marketservice.model.Zone;
+import java.math.BigDecimal;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -126,6 +128,16 @@ public class MarketRepository {
     public List<Long> stallIds(long marketId) {
         return jdbc.sql("SELECT id FROM stalls WHERE market_id = ? ORDER BY id")
                 .param(marketId).query(Long.class).list();
+    }
+
+    public Optional<BigDecimal> deliveryFee(long marketId) {
+        return jdbc.sql("SELECT z.delivery_fee FROM markets m JOIN zones z ON z.id = m.zone_id WHERE m.id = ?")
+                .param(marketId).query(BigDecimal.class).optional();
+    }
+
+    public List<StallState> stallStates(long marketId) {
+        return jdbc.sql("SELECT id, open FROM stalls WHERE market_id = ?")
+                .param(marketId).query(StallState.class).list();
     }
 
     public List<String> usedImages(Collection<String> keys) {

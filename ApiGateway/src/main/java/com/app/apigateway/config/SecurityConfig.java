@@ -43,7 +43,9 @@ public class SecurityConfig {
                         .requestMatchers("/api/v1/auth/**", "/api/v1/users", "/api/v1/users/**", "/api/v1/zones",
                                 "/api/v1/zones/**", "/api/v1/markets", "/api/v1/markets/**", "/api/v1/stalls",
                                 "/api/v1/stalls/**", "/api/v1/categories", "/api/v1/categories/**",
-                                "/api/v1/products", "/api/v1/products/**", "/api/v1/media/**")
+                                "/api/v1/products", "/api/v1/products/**", "/api/v1/media/**",
+                                "/api/v1/orders", "/api/v1/orders/**", "/api/v1/stall-orders",
+                                "/api/v1/stall-orders/**")
                         .permitAll()
                         .anyRequest().denyAll())
                 .exceptionHandling(errors -> errors

@@ -198,6 +198,15 @@ class MarketFlowTest {
         assertThat(send("POST", "/internal/images/used", "[]", admin()).statusCode()).isEqualTo(403);
     }
 
+    @Test
+    void tellsOrdersTheFeeAndWhichStallsAreOpen() throws Exception {
+        var market = createMarket();
+        var id = createStall(market, "1");
+        var request = HttpRequest.newBuilder(uri("/internal/markets/" + market + "/ordering"))
+                .header("X-Service-Secret", "service-test").build();
+        assertThat(send(request).body()).contains("\"deliveryFee\":25", "\"id\":" + id, "\"open\":false");
+    }
+
     private long createMarket() throws Exception {
         var zone = send("POST", "/api/v1/zones", "{\"name\":\"Centro\",\"deliveryFee\":25}", admin());
         assertThat(zone.statusCode()).isEqualTo(201);

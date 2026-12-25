@@ -25,6 +25,15 @@ public class InternalController {
         return markets.stallIds(marketId);
     }
 
+    @GetMapping("/internal/markets/{marketId}/ordering")
+    @PreAuthorize("hasRole('SERVICE')")
+    ResponseEntity<Map<String, Object>> ordering(@PathVariable long marketId) {
+        return markets.deliveryFee(marketId)
+                .map(fee -> ResponseEntity.ok(Map.<String, Object>of(
+                        "deliveryFee", fee, "stalls", markets.stallStates(marketId))))
+                .orElseGet(() -> ResponseEntity.notFound().build());
+    }
+
     @GetMapping("/internal/members/{userId}")
     @PreAuthorize("hasRole('SERVICE')")
     ResponseEntity<Map<String, Long>> stallOf(@PathVariable long userId) {

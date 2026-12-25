@@ -50,6 +50,7 @@ class ApiGatewayApplicationTest {
         registry.add("AUTH_URL", () -> "http://localhost:" + auth.getAddress().getPort());
         registry.add("MARKET_URL", () -> "http://localhost:" + auth.getAddress().getPort());
         registry.add("CATALOG_URL", () -> "http://localhost:" + catalog.getAddress().getPort());
+        registry.add("ORDER_URL", () -> "http://localhost:" + auth.getAddress().getPort());
         registry.add("MEDIA_URL", () -> "http://localhost:" + auth.getAddress().getPort());
     }
 
@@ -100,6 +101,12 @@ class ApiGatewayApplicationTest {
         var body = HttpRequest.BodyPublishers.ofByteArray(new byte[2 * 1_048_576]);
         assertThat(send(request("/api/v1/media/images").POST(body).build()).statusCode()).isEqualTo(200);
         assertThat(send(request("/api/v1/products").POST(body).build()).statusCode()).isEqualTo(413);
+    }
+
+    @Test
+    void forwardsOrderRoutes() throws Exception {
+        assertThat(send(request("/api/v1/orders/5").build()).statusCode()).isEqualTo(200);
+        assertThat(send(request("/api/v1/stall-orders").build()).statusCode()).isEqualTo(200);
     }
 
     @Test

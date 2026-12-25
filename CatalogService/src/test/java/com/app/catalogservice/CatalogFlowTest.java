@@ -199,6 +199,18 @@ class CatalogFlowTest {
         assertThat(send("POST", "/internal/images/used", "[]", admin()).statusCode()).isEqualTo(403);
     }
 
+    @Test
+    void givesCurrentPricesToOtherServicesOnly() throws Exception {
+        var offer = id(offer(1, "FIRST", "32", worker()).body());
+        var request = HttpRequest.newBuilder(uri("/internal/offers"))
+                .header("Content-Type", "application/json")
+                .header("X-Service-Secret", "service-test")
+                .POST(HttpRequest.BodyPublishers.ofString("[" + offer + ",999999]"))
+                .build();
+        assertThat(send(request).body()).contains("\"stallId\":1", "\"price\":32.00").doesNotContain("999999");
+        assertThat(send("POST", "/internal/offers", "[1]", admin()).statusCode()).isEqualTo(403);
+    }
+
     private HttpResponse<String> offer(long stall, String quality, String price, String token) throws Exception {
         var body = """
                 {"productId":%d,"quality":"%s","price":%s}""".formatted(product, quality, price);
