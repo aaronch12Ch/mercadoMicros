@@ -22,6 +22,12 @@ public final class MessageBuilder {
             case CONFIRMATION -> new Message("Confirma tu cuenta",
                     "<p>Hola, %s.</p><p><a href=\"%s\">Confirma tu cuenta</a>. El enlace vence en 48 horas.</p>"
                             .formatted(name, value));
+            case INVITATION -> new Message("Te invitaron a appMercado",
+                    "<p>Hola, %s.</p><p><a href=\"%s\">Elige tu contraseña</a>. El enlace vence en 48 horas.</p>"
+                            .formatted(name, value));
+            case RECOVERY -> new Message("Recupera tu contraseña",
+                    "<p>Hola, %s.</p><p><a href=\"%s\">Elige una contraseña nueva</a>. Vence en 30 minutos.</p>"
+                            .formatted(name, value));
         };
     }
 }

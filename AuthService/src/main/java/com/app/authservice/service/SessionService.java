@@ -53,6 +53,11 @@ public class SessionService {
         store.put("session:closed:" + current.getClaimAsString("sessionId"), "1", keepFor);
     }
 
+    /** Deja sin efecto, en todos los servicios, los tokens emitidos antes de esta versión. */
+    void publishVersion(long userId, int version) {
+        store.put("account:version:" + userId, String.valueOf(version), keepFor);
+    }
+
     public boolean isActive(Jwt token) {
         if (store.get("session:closed:" + token.getClaimAsString("sessionId")).isPresent()) {
             return false;

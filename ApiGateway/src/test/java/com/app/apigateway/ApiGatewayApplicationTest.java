@@ -69,6 +69,12 @@ class ApiGatewayApplicationTest {
     }
 
     @Test
+    void forwardsUserRoutes() throws Exception {
+        assertThat(send(request("/api/v1/users").build()).statusCode()).isEqualTo(200);
+        assertThat(send(request("/api/v1/users/5").build()).statusCode()).isEqualTo(200);
+    }
+
+    @Test
     void internalRoutesAreNotPublished() throws Exception {
         assertThat(send(request("/internal/mail").build()).statusCode()).isEqualTo(401);
         assertThat(received).isNull();

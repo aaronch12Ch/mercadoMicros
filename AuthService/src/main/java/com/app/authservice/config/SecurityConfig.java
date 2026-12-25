@@ -31,10 +31,12 @@ public class SecurityConfig {
                         .requestMatchers("/actuator/health", "/actuator/health/**", "/.well-known/jwks.json", "/error")
                         .permitAll()
                         .requestMatchers("/api/v1/auth/register", "/api/v1/auth/activate", "/api/v1/auth/login",
-                                "/api/v1/auth/login/verify", "/api/v1/auth/login/resend")
+                                "/api/v1/auth/login/verify", "/api/v1/auth/login/resend",
+                                "/api/v1/auth/password/recover")
                         .permitAll()
-                        .requestMatchers("/api/v1/auth/session/renew", "/api/v1/auth/logout")
+                        .requestMatchers("/api/v1/auth/session/renew", "/api/v1/auth/logout", "/api/v1/auth/password")
                         .authenticated()
+                        .requestMatchers("/api/v1/users", "/api/v1/users/**").hasRole("ADMIN")
                         .anyRequest().denyAll())
                 .exceptionHandling(errors -> errors
                         .authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))

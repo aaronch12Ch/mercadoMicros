@@ -1,6 +1,6 @@
 # appMercado: backend
 
-Diez microservicios con Spring Boot 4.2 y Java 25. **Fases 1 y 2:** estructura, tablas, entorno local, registro, acceso en dos pasos y sesiones. Los demás servicios solo responden `/actuator/health`.
+Diez microservicios con Spring Boot 4.2 y Java 25. **Fases 1 y 2:** estructura, tablas, entorno local, registro, acceso en dos pasos, sesiones, contraseñas, invitaciones y usuarios. Los demás servicios solo responden `/actuator/health`.
 
 ## En tu PC
 
@@ -29,6 +29,21 @@ Todo entra por ApiGateway (`http://localhost:8080`). Los correos de prueba se ve
 | `login/resend` | `challengeId` | `204` |
 | `session/renew` | sesión | `token` nuevo (solo administrador y trabajador) |
 | `logout` | sesión | `204` |
+| `password/recover` | `email` | `202`, exista o no la cuenta |
+| `PUT password` | sesión, `currentPassword`, `newPassword` | `204` y cierra las sesiones |
+
+`activate` sirve para los tres enlaces; en invitación y recuperación envía además `password`.
+
+Usuarios, solo para el administrador (`/api/v1/users`):
+
+| Ruta | Hace |
+|---|---|
+| `GET ?page=0` | Lista de 30 en 30 |
+| `POST` | Invita con `name`, `email` y `role` (`ADMIN`, `WORKER` o `COURIER`) |
+| `POST /{id}/invitation` | Reenvía la invitación |
+| `PUT /{id}/role` | Cambia el rol |
+| `PUT /{id}/unlock` | Quita el bloqueo por contraseñas fallidas |
+| `DELETE /{id}` | Elimina la cuenta |
 
 | Rol | Sesión | Renovaciones |
 |---|---|---|
@@ -90,7 +105,7 @@ Van en el `.env` de `MediaService` (local) o en el panel de Render. No se escrib
 
 ## Pendiente
 
-- Recuperación y cambio de contraseña, invitaciones y administración de usuarios.
+- Historial de cambios de usuarios (llega con AuditService).
 - Circuit breaker en las llamadas entre servicios.
 - Fijar por huella las imágenes de Docker.
 - Añadir a CI Gitleaks, Semgrep, Trivy, SBOM y cobertura.

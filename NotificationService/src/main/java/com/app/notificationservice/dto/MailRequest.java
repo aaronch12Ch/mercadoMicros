@@ -12,6 +12,6 @@ public record MailRequest(
         @NotBlank @Size(max = 500) String value) {
 
     public enum Kind {
-        ACCESS_CODE, CONFIRMATION
+        ACCESS_CODE, CONFIRMATION, INVITATION, RECOVERY
     }
 }

@@ -2,6 +2,7 @@ package com.app.authservice;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.app.authservice.exception.ApiException;
 import com.app.authservice.service.Notifier;
 import io.zonky.test.db.postgres.embedded.EmbeddedPostgres;
 import java.io.IOException;
@@ -12,6 +13,7 @@ import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.Executor;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -22,12 +24,13 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
+import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
-        "spring.profiles.active=test", "JWT_ISSUER=test-issuer", "JWT_AUDIENCE=test-audience",
+        "spring.profiles.active=test", "spring.main.allow-bean-definition-overriding=true", "JWT_ISSUER=test-issuer", "JWT_AUDIENCE=test-audience",
         "ADMIN_EMAIL=admin@example.test", "ADMIN_INITIAL_PASSWORD=admin-test-password",
         "WEB_URL=http://web.example.test", "NOTIFICATION_URL=http://localhost:1",
         "SERVICE_CLIENT_SECRET=service-test", "GATEWAY_SECRET=gateway-test"})
@@ -52,6 +55,12 @@ class AuthFlowTest {
             return new MemoryStore(clock);
         }
 
+        // Sustituye al ejecutor en segundo plano para que la prueba no tenga que esperar.
+        @Bean("background")
+        Executor background() {
+            return Runnable::run;
+        }
+
         @Bean
         @Primary
         Mailbox testMailbox() {
@@ -63,8 +72,13 @@ class AuthFlowTest {
 
         final List<String> values = new ArrayList<>();
 
+        boolean failing;
+
         @Override
         public void send(Kind kind, String email, String name, String value) {
+            if (failing) {
+                throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "Sin correo");
+            }
             values.add(value);
         }
 
@@ -95,6 +109,7 @@ class AuthFlowTest {
     void clean() {
         store.clear();
         mailbox.values.clear();
+        mailbox.failing = false;
         jdbc.sql("DELETE FROM users WHERE email <> 'admin@example.test'").update();
     }
 
@@ -227,6 +242,170 @@ class AuthFlowTest {
             assertThat(send("POST", "/api/v1/auth/login/resend", body, null).statusCode()).isEqualTo(204);
         }
         assertThat(send("POST", "/api/v1/auth/login/resend", body, null).statusCode()).isEqualTo(429);
+    }
+
+    @Test
+    void recoveryDoesNotRevealAccountsAndClosesSessions() throws Exception {
+        var admin = adminToken();
+        invite(admin, "bea@example.test", "WORKER");
+        activate(lastToken(), password);
+        var session = field(signIn("bea@example.test", password), "token");
+        mailbox.values.clear();
+
+        var unknown = recover("nobody@example.test");
+        var known = recover("bea@example.test");
+        assertThat(known.statusCode()).isEqualTo(202).isEqualTo(unknown.statusCode());
+        assertThat(known.body()).isEqualTo(unknown.body());
+        assertThat(mailbox.values).hasSize(1);
+
+        var token = lastToken();
+        assertThat(activate(token, null).statusCode()).isEqualTo(400);
+        assertThat(activate(token, "another-long-password").statusCode()).isEqualTo(204);
+        assertThat(activate(token, "another-long-password").statusCode()).isEqualTo(410);
+        assertThat(renew(session)).isEqualTo(401);
+        assertThat(login("bea@example.test", password).statusCode()).isEqualTo(401);
+        assertThat(login("bea@example.test", "another-long-password").statusCode()).isEqualTo(200);
+    }
+
+    @Test
+    void sendsAtMostThreeRecoveriesPerHourAndTheyExpire() throws Exception {
+        for (int i = 0; i < 5; i++) {
+            recover("admin@example.test");
+        }
+        assertThat(mailbox.values).hasSize(3);
+        clock.advance(Duration.ofMinutes(31));
+        assertThat(activate(lastToken(), "another-long-password").statusCode()).isEqualTo(410);
+    }
+
+    @Test
+    void changingThePasswordClosesSessionsAndPendingCodes() throws Exception {
+        var admin = adminToken();
+        invite(admin, "bea@example.test", "WORKER");
+        activate(lastToken(), password);
+        var session = field(signIn("bea@example.test", password), "token");
+        var pending = field(login("bea@example.test", password).body(), "challengeId");
+        var code = mailbox.last();
+
+        var wrong = "{\"currentPassword\":\"not-the-password\",\"newPassword\":\"another-long-password\"}";
+        assertThat(send("PUT", "/api/v1/auth/password", wrong, session).statusCode()).isEqualTo(400);
+        var right = wrong.replace("not-the-password", password);
+        assertThat(send("PUT", "/api/v1/auth/password", right, session).statusCode()).isEqualTo(204);
+        assertThat(renew(session)).isEqualTo(401);
+        assertThat(verify(pending, code).statusCode()).isEqualTo(410);
+    }
+
+    @Test
+    void onlyAdministratorsManageUsers() throws Exception {
+        var admin = adminToken();
+        for (var role : List.of("WORKER", "COURIER")) {
+            var email = role.toLowerCase() + "@example.test";
+            invite(admin, email, role);
+            activate(lastToken(), password);
+            assertDenied(field(signIn(email, password), "token"), 403);
+        }
+        register("ana@example.test");
+        activate(lastToken(), null);
+        assertDenied(field(signIn("ana@example.test", password), "token"), 403);
+        assertDenied(null, 401);
+        assertThat(send("GET", "/api/v1/users", null, admin).body())
+                .contains("worker@example.test", "\"main\":true").doesNotContain("password");
+    }
+
+    @Test
+    void invitationsAreValidatedAndCanBeResent() throws Exception {
+        var admin = adminToken();
+        assertThat(invite(admin, "c@example.test", "CLIENT").statusCode()).isEqualTo(400);
+        var created = invite(admin, "bea@example.test", "WORKER");
+        assertThat(created.statusCode()).isEqualTo(201);
+        assertThat(invite(admin, "bea@example.test", "WORKER").statusCode()).isEqualTo(409);
+
+        var first = lastToken();
+        var id = number(created.body());
+        assertThat(send("POST", "/api/v1/users/" + id + "/invitation", null, admin).statusCode()).isEqualTo(204);
+        assertThat(activate(first, password).statusCode()).isEqualTo(410);
+        assertThat(activate(lastToken(), password).statusCode()).isEqualTo(204);
+        assertThat(send("POST", "/api/v1/users/" + id + "/invitation", null, admin).statusCode()).isEqualTo(409);
+    }
+
+    @Test
+    void noAccountIsCreatedIfTheInvitationCannotBeSent() throws Exception {
+        var admin = adminToken();
+        mailbox.failing = true;
+        assertThat(invite(admin, "bea@example.test", "WORKER").statusCode()).isEqualTo(503);
+        assertThat(jdbc.sql("SELECT count(*) FROM users").query(Integer.class).single()).isEqualTo(1);
+    }
+
+    @Test
+    void roleChangesAndDeletionCloseSessions() throws Exception {
+        var admin = adminToken();
+        var created = invite(admin, "bea@example.test", "ADMIN");
+        var id = number(created.body());
+        activate(lastToken(), password);
+        var other = field(signIn("bea@example.test", password), "token");
+        var mainId = jdbc.sql("SELECT id FROM users WHERE email = 'admin@example.test'").query(Long.class).single();
+
+        assertThat(send("DELETE", "/api/v1/users/" + mainId, null, other).statusCode()).isEqualTo(403);
+        assertThat(send("DELETE", "/api/v1/users/" + id, null, other).statusCode()).isEqualTo(403);
+        var role = "{\"role\":\"WORKER\"}";
+        assertThat(send("PUT", "/api/v1/users/" + id + "/role", role, admin).statusCode()).isEqualTo(204);
+        assertThat(renew(other)).isEqualTo(401);
+
+        var again = field(signIn("bea@example.test", password), "token");
+        assertThat(send("DELETE", "/api/v1/users/" + id, null, admin).statusCode()).isEqualTo(204);
+        assertThat(renew(again)).isEqualTo(401);
+        assertThat(send("DELETE", "/api/v1/users/" + id, null, admin).statusCode()).isEqualTo(404);
+    }
+
+    @Test
+    void anAdministratorCanUnlockAnAccount() throws Exception {
+        var admin = adminToken();
+        var id = number(invite(admin, "bea@example.test", "WORKER").body());
+        activate(lastToken(), password);
+        for (int i = 0; i < 3; i++) {
+            login("bea@example.test", "wrong-password-here");
+        }
+        assertThat(login("bea@example.test", password).statusCode()).isEqualTo(429);
+        assertThat(send("PUT", "/api/v1/users/" + id + "/unlock", null, admin).statusCode()).isEqualTo(204);
+        assertThat(login("bea@example.test", password).statusCode()).isEqualTo(200);
+    }
+
+    private String adminToken() throws Exception {
+        return field(signIn("admin@example.test", "admin-test-password"), "token");
+    }
+
+    private HttpResponse<String> invite(String token, String email, String role) throws Exception {
+        var body = """
+                {"name":"Bea","email":"%s","role":"%s"}""".formatted(email, role);
+        return send("POST", "/api/v1/users", body, token);
+    }
+
+    private HttpResponse<String> activate(String token, String secret) throws Exception {
+        var extra = secret == null ? "" : ",\"password\":\"" + secret + "\"";
+        return send("POST", "/api/v1/auth/activate", "{\"token\":\"" + token + "\"" + extra + "}", null);
+    }
+
+    private HttpResponse<String> recover(String email) throws Exception {
+        return send("POST", "/api/v1/auth/password/recover", "{\"email\":\"" + email + "\"}", null);
+    }
+
+    private String lastToken() {
+        return mailbox.last().substring(mailbox.last().indexOf('#') + 1);
+    }
+
+    private void assertDenied(String token, int status) throws Exception {
+        var role = "{\"role\":\"ADMIN\"}";
+        assertThat(send("GET", "/api/v1/users", null, token).statusCode()).isEqualTo(status);
+        assertThat(invite(token, "x@example.test", "ADMIN").statusCode()).isEqualTo(status);
+        assertThat(send("POST", "/api/v1/users/1/invitation", null, token).statusCode()).isEqualTo(status);
+        assertThat(send("PUT", "/api/v1/users/1/role", role, token).statusCode()).isEqualTo(status);
+        assertThat(send("PUT", "/api/v1/users/1/unlock", null, token).statusCode()).isEqualTo(status);
+        assertThat(send("DELETE", "/api/v1/users/1", null, token).statusCode()).isEqualTo(status);
+    }
+
+    private static long number(String json) {
+        var match = Pattern.compile("\"id\":([0-9]+)").matcher(json);
+        assertThat(match.find()).isTrue();
+        return Long.parseLong(match.group(1));
     }
 
     private HttpResponse<String> register(String email) throws Exception {

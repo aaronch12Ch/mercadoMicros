@@ -11,6 +11,10 @@ public final class Responses {
     public record Message(String message) {
     }
 
+    public record User(long id, String name, String email, String phone, List<String> roles, boolean enabled,
+            boolean invitationPending, boolean main) {
+    }
+
     public record Challenge(String challengeId) {
     }
 
