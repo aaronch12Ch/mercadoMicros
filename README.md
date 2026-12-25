@@ -1,6 +1,6 @@
 # appMercado: backend
 
-Diez microservicios con Spring Boot 4.2 y Java 25. **Fase 1:** estructura, tablas, entorno local y revisiones. Todavía no hay funciones: cada servicio solo responde `/actuator/health` y niega todo lo demás.
+Diez microservicios con Spring Boot 4.2 y Java 25. **Fases 1 y 2:** estructura, tablas, entorno local, registro, acceso en dos pasos y sesiones. Los demás servicios solo responden `/actuator/health`.
 
 ## En tu PC
 
@@ -15,6 +15,33 @@ docker compose --profile apps up -d --build
 ```
 
 La primera orden levanta PostgreSQL, MongoDB, Redis, RabbitMQ, correo y S3 simulados. La segunda, además, los microservicios.
+
+## Acceso
+
+Todo entra por ApiGateway (`http://localhost:8080`). Los correos de prueba se ven en `http://localhost:8025`.
+
+| Ruta (`POST /api/v1/auth/...`) | Envía | Responde |
+|---|---|---|
+| `register` | `name`, `email`, `phone`, `password` | `202`; llega un correo de confirmación |
+| `activate` | `token` del enlace | `204` |
+| `login` | `email`, `password` | `challengeId`; llega un código |
+| `login/verify` | `challengeId`, `code` | `token` de la sesión |
+| `login/resend` | `challengeId` | `204` |
+| `session/renew` | sesión | `token` nuevo (solo administrador y trabajador) |
+| `logout` | sesión | `204` |
+
+| Rol | Sesión | Renovaciones |
+|---|---|---|
+| Administrador y trabajador | 10 min 30 s | 2 |
+| Cliente y repartidor | 8 h | 0 |
+
+En producción, `AuthService` necesita `JWT_PRIVATE_KEY` (solo en local se genera sola). Para crearla:
+
+```powershell
+openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out clave.pem
+```
+
+Pega su contenido en Render y borra el archivo. `GATEWAY_SECRET` es el mismo en ApiGateway y AuthService, y `SERVICE_CLIENT_SECRET` en AuthService y NotificationService. En Render, `TRUSTED_PROXY=true`.
 
 ## Bases de datos en Neon
 
@@ -63,6 +90,8 @@ Van en el `.env` de `MediaService` (local) o en el panel de Render. No se escrib
 
 ## Pendiente
 
+- Recuperación y cambio de contraseña, invitaciones y administración de usuarios.
+- Circuit breaker en las llamadas entre servicios.
 - Fijar por huella las imágenes de Docker.
 - Añadir a CI Gitleaks, Semgrep, Trivy, SBOM y cobertura.
 - Proteger `main` en GitHub.

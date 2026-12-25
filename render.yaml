@@ -8,6 +8,17 @@ services:
     dockerContext: .
     healthCheckPath: /actuator/health
     autoDeployTrigger: "off"
+    envVars:
+      - key: AUTH_URL
+        sync: false
+      - key: REDIS_URL
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
+      - key: GATEWAY_SECRET
+        sync: false
+      - key: TRUSTED_PROXY
+        sync: false
   - type: web
     name: mercado-auth-service
     runtime: docker
@@ -22,6 +33,26 @@ services:
       - key: DB_USERNAME
         sync: false
       - key: DB_PASSWORD
+        sync: false
+      - key: REDIS_URL
+        sync: false
+      - key: JWT_PRIVATE_KEY
+        sync: false
+      - key: JWT_ISSUER
+        sync: false
+      - key: JWT_AUDIENCE
+        sync: false
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_INITIAL_PASSWORD
+        sync: false
+      - key: WEB_URL
+        sync: false
+      - key: NOTIFICATION_URL
+        sync: false
+      - key: SERVICE_CLIENT_SECRET
+        sync: false
+      - key: GATEWAY_SECRET
         sync: false
   - type: web
     name: mercado-market-service
@@ -142,3 +173,14 @@ services:
     dockerContext: .
     healthCheckPath: /actuator/health
     autoDeployTrigger: "off"
+    envVars:
+      - key: SERVICE_CLIENT_SECRET
+        sync: false
+      - key: MAIL_FROM
+        sync: false
+      - key: GMAIL_CLIENT_ID
+        sync: false
+      - key: GMAIL_CLIENT_SECRET
+        sync: false
+      - key: GMAIL_REFRESH_TOKEN
+        sync: false

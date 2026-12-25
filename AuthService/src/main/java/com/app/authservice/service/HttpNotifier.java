@@ -1,0 +1,41 @@
+package com.app.authservice.service;
+
+import com.app.authservice.config.AppProperties;
+import com.app.authservice.exception.ApiException;
+import java.net.http.HttpClient;
+import java.time.Duration;
+import java.util.Map;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
+import org.springframework.stereotype.Component;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
+
+@Component
+public class HttpNotifier implements Notifier {
+
+    private final RestClient client;
+
+    HttpNotifier(AppProperties properties) {
+        var factory = new JdkClientHttpRequestFactory(
+                HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build());
+        factory.setReadTimeout(Duration.ofSeconds(15));
+        client = RestClient.builder().requestFactory(factory)
+                .baseUrl(properties.notificationUrl())
+                .defaultHeader("X-Service-Secret", properties.serviceSecret())
+                .build();
+    }
+
+    // Sin reintentos: repetir podría mandar dos correos.
+    @Override
+    public void send(Kind kind, String email, String name, String value) {
+        try {
+            client.post().uri("/internal/mail")
+                    .body(Map.of("kind", kind.name(), "to", email, "name", name, "value", value))
+                    .retrieve().toBodilessEntity();
+        } catch (RestClientException failure) {
+            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE,
+                    "No pudimos enviar el correo. Intenta más tarde.");
+        }
+    }
+}

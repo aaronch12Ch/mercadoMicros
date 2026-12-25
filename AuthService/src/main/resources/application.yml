@@ -2,6 +2,11 @@ server:
   port: ${PORT:8081}
 
 spring:
+  data:
+    redis:
+      url: ${REDIS_URL:redis://localhost:6379}
+      timeout: 2s
+      connect-timeout: 2s
   application:
     name: auth-service
   datasource:
@@ -12,6 +17,9 @@ spring:
       maximum-pool-size: 5
 
 management:
+  health:
+    redis:
+      enabled: false
   endpoints:
     web:
       exposure:
@@ -20,3 +28,14 @@ management:
     health:
       probes:
         enabled: true
+
+app:
+  jwt-private-key: ${JWT_PRIVATE_KEY:}
+  issuer: ${JWT_ISSUER:}
+  audience: ${JWT_AUDIENCE:}
+  admin-email: ${ADMIN_EMAIL:}
+  admin-initial-password: ${ADMIN_INITIAL_PASSWORD:}
+  web-url: ${WEB_URL:}
+  notification-url: ${NOTIFICATION_URL:}
+  service-secret: ${SERVICE_CLIENT_SECRET:}
+  gateway-secret: ${GATEWAY_SECRET:}

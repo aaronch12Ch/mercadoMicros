@@ -38,7 +38,11 @@ services:
     build:
       context: .
       dockerfile: ApiGateway/Dockerfile
-    ports: ["8080:8080"]
+    environment:
+      AUTH_URL: http://auth-service:8081
+      REDIS_URL: redis://redis:6379
+      GATEWAY_SECRET: local-only-gateway
+    ports: ["127.0.0.1:8080:8080"]
 
   auth-service:
     profiles: [apps]
@@ -49,6 +53,16 @@ services:
       DB_URL: jdbc:postgresql://postgres:5432/auth
       DB_USERNAME: auth_app
       DB_PASSWORD: local-only-password
+      SPRING_PROFILES_ACTIVE: local
+      REDIS_URL: redis://redis:6379
+      JWT_ISSUER: app-mercado
+      JWT_AUDIENCE: app-mercado-web
+      ADMIN_EMAIL: admin@example.test
+      ADMIN_INITIAL_PASSWORD: local-only-password
+      WEB_URL: http://localhost:4200
+      NOTIFICATION_URL: http://notification-service:8089
+      SERVICE_CLIENT_SECRET: local-only-service
+      GATEWAY_SECRET: local-only-gateway
     depends_on:
       postgres:
         condition: service_healthy
@@ -142,6 +156,11 @@ services:
     build:
       context: .
       dockerfile: NotificationService/Dockerfile
+    environment:
+      SERVICE_CLIENT_SECRET: local-only-service
+      MAIL_MODE: smtp
+      MAIL_FROM: app@example.test
+      SMTP_HOST: mail
 
 volumes:
   postgres-data:

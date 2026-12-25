@@ -2,10 +2,27 @@ server:
   port: ${PORT:8080}
 
 spring:
+  data:
+    redis:
+      url: ${REDIS_URL:redis://localhost:6379}
+      timeout: 1s
+      connect-timeout: 1s
+  cloud:
+    gateway:
+      server:
+        webmvc:
+          routes:
+            - id: auth
+              uri: ${AUTH_URL:http://localhost:8081}
+              predicates:
+                - Path=/api/v1/auth/**
   application:
     name: api-gateway
 
 management:
+  health:
+    redis:
+      enabled: false
   endpoints:
     web:
       exposure:
@@ -14,3 +31,9 @@ management:
     health:
       probes:
         enabled: true
+
+app:
+  cors-origins: ${CORS_ORIGINS:http://localhost:4200}
+  requests-per-minute: ${REQUESTS_PER_MINUTE:120}
+  gateway-secret: ${GATEWAY_SECRET:}
+  trusted-proxy: ${TRUSTED_PROXY:false}

@@ -1,26 +1,40 @@
 package com.app.authservice.config;
 
+import com.app.authservice.security.SessionFilter;
+import com.app.authservice.security.TokenService;
+import com.app.authservice.service.SessionService;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
 @Configuration
+@EnableMethodSecurity
 public class SecurityConfig {
 
     @Bean
-    SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+    SecurityFilterChain securityFilterChain(HttpSecurity http, TokenService tokens, SessionService sessions)
+            throws Exception {
         return http
                 // La API no usa cookies de sesión, así que no hay nada que un CSRF pueda aprovechar.
                 .csrf(csrf -> csrf.disable())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .addFilterBefore(new SessionFilter(tokens, sessions), UsernamePasswordAuthenticationFilter.class)
                 .authorizeHttpRequests(requests -> requests
-                        .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
+                        .requestMatchers("/actuator/health", "/actuator/health/**", "/.well-known/jwks.json", "/error")
+                        .permitAll()
+                        .requestMatchers("/api/v1/auth/register", "/api/v1/auth/activate", "/api/v1/auth/login",
+                                "/api/v1/auth/login/verify", "/api/v1/auth/login/resend")
+                        .permitAll()
+                        .requestMatchers("/api/v1/auth/session/renew", "/api/v1/auth/logout")
+                        .authenticated()
                         .anyRequest().denyAll())
                 .exceptionHandling(errors -> errors
                         .authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))

@@ -1,0 +1,40 @@
+package com.app.notificationservice.controller;
+
+import com.app.notificationservice.dto.MailRequest;
+import com.app.notificationservice.service.MailSender;
+import com.app.notificationservice.service.MessageBuilder;
+import jakarta.validation.Valid;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+public class MailController {
+
+    private static final Logger log = LoggerFactory.getLogger(MailController.class);
+
+    private final MailSender sender;
+
+    MailController(MailSender sender) {
+        this.sender = sender;
+    }
+
+    @PostMapping("/internal/mail")
+    @PreAuthorize("hasRole('SERVICE')")
+    ResponseEntity<Void> send(@Valid @RequestBody MailRequest request) {
+        var message = MessageBuilder.build(request);
+        try {
+            sender.send(request.to(), message.subject(), message.html());
+        } catch (RuntimeException failure) {
+            // Sin el mensaje de la excepción: puede traer el correo o el código.
+            log.error("event=mail_failed kind={} error={}", request.kind(), failure.getClass().getName());
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).build();
+        }
+        return ResponseEntity.noContent().build();
+    }
+}
