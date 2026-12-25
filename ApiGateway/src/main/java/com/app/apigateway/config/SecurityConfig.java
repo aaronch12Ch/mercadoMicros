@@ -33,7 +33,7 @@ public class SecurityConfig {
         }
         return http
                 // La API no usa cookies de sesión, así que no hay nada que un CSRF pueda aprovechar.
-                .csrf(csrf -> csrf.disable())
+                .csrf(csrf -> csrf.disable()) // nosemgrep
                 .cors(Customizer.withDefaults())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .addFilterAfter(new RateLimitFilter(counter, limit, secret, trustedProxy), HeaderWriterFilter.class)
@@ -46,7 +46,7 @@ public class SecurityConfig {
                                 "/api/v1/products", "/api/v1/products/**", "/api/v1/media/**",
                                 "/api/v1/orders", "/api/v1/orders/**", "/api/v1/stall-orders",
                                 "/api/v1/stall-orders/**", "/api/v1/deliveries/**",
-                                "/api/v1/rewards/**")
+                                "/api/v1/rewards/**", "/api/v1/audit")
                         .permitAll()
                         .anyRequest().denyAll())
                 .exceptionHandling(errors -> errors

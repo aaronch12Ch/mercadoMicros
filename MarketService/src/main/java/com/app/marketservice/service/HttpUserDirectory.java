@@ -23,6 +23,7 @@ public class HttpUserDirectory implements UserDirectory {
         factory.setReadTimeout(Duration.ofSeconds(5));
         client = RestClient.builder().requestFactory(factory)
                 .baseUrl(properties.authUrl())
+                .requestInterceptor(new Breaker())
                 .defaultHeader("X-Service-Secret", properties.serviceSecret())
                 .build();
     }

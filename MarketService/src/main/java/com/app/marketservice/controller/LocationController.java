@@ -1,5 +1,7 @@
 package com.app.marketservice.controller;
 
+import com.app.marketservice.event.AuditOutbox;
+import org.springframework.transaction.annotation.Transactional;
 import com.app.marketservice.dto.Requests;
 import com.app.marketservice.exception.ApiException;
 import com.app.marketservice.model.Market;
@@ -25,9 +27,12 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/v1")
 public class LocationController {
 
+    private final AuditOutbox audit;
     private final MarketRepository markets;
 
-    LocationController(MarketRepository markets) {
+    LocationController(MarketRepository markets,
+            AuditOutbox audit) {
+        this.audit = audit;
         this.markets = markets;
     }
 
@@ -36,25 +41,34 @@ public class LocationController {
         return markets.zones(page);
     }
 
+    @Transactional
     @PostMapping("/zones")
     @PreAuthorize("hasRole('ADMIN')")
     @ResponseStatus(HttpStatus.CREATED)
     Map<String, Long> createZone(@Valid @RequestBody Requests.Zone request) {
-        return Map.of("id", markets.createZone(request));
+        long id = markets.createZone(request);
+        audit.record("ZONE", "CREATED", id, null, null, audit.snapshot("zones", id));
+        return Map.of("id", id);
     }
 
+    @Transactional
     @PutMapping("/zones/{id}")
     @PreAuthorize("hasRole('ADMIN')")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void updateZone(@PathVariable long id, @Valid @RequestBody Requests.Zone request) {
+        var before = audit.snapshot("zones", id);
         require(markets.updateZone(id, request));
+        audit.record("ZONE", "UPDATED", id, null, before, audit.snapshot("zones", id));
     }
 
+    @Transactional
     @DeleteMapping("/zones/{id}")
     @PreAuthorize("hasRole('ADMIN')")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void deleteZone(@PathVariable long id) {
+        var before = audit.snapshot("zones", id);
         require(markets.deleteZone(id));
+        audit.record("ZONE", "DELETED", id, null, before, null);
     }
 
     @GetMapping("/markets")
@@ -68,25 +82,34 @@ public class LocationController {
         return markets.market(id).orElseThrow(LocationController::missing);
     }
 
+    @Transactional
     @PostMapping("/markets")
     @PreAuthorize("hasRole('ADMIN')")
     @ResponseStatus(HttpStatus.CREATED)
     Map<String, Long> createMarket(@Valid @RequestBody Requests.Market request) {
-        return Map.of("id", markets.createMarket(request));
+        long id = markets.createMarket(request);
+        audit.record("MARKET", "CREATED", id, null, null, audit.snapshot("markets", id));
+        return Map.of("id", id);
     }
 
+    @Transactional
     @PutMapping("/markets/{id}")
     @PreAuthorize("hasRole('ADMIN')")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void updateMarket(@PathVariable long id, @Valid @RequestBody Requests.Market request) {
+        var before = audit.snapshot("markets", id);
         require(markets.updateMarket(id, request));
+        audit.record("MARKET", "UPDATED", id, null, before, audit.snapshot("markets", id));
     }
 
+    @Transactional
     @DeleteMapping("/markets/{id}")
     @PreAuthorize("hasRole('ADMIN')")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void deleteMarket(@PathVariable long id) {
+        var before = audit.snapshot("markets", id);
         require(markets.deleteMarket(id));
+        audit.record("MARKET", "DELETED", id, null, before, null);
     }
 
     private static void require(boolean found) {

@@ -1,5 +1,7 @@
 package com.app.orderservice.service;
 
+import com.app.orderservice.event.AuditOutbox;
+import java.util.Map;
 import com.app.orderservice.dto.Responses;
 import com.app.orderservice.event.OrderEvent;
 import com.app.orderservice.exception.ApiException;
@@ -23,12 +25,15 @@ public class OrderService {
 
     private static final Logger log = LoggerFactory.getLogger(OrderService.class);
 
+    private final AuditOutbox audit;
     private final OrderRepository orders;
     private final OrderViews views;
     private final Shop shop;
     private final OutboxRepository outbox;
 
-    OrderService(OrderRepository orders, OrderViews views, Shop shop, OutboxRepository outbox) {
+    OrderService(OrderRepository orders, OrderViews views, Shop shop, OutboxRepository outbox,
+            AuditOutbox audit) {
+        this.audit = audit;
         this.outbox = outbox;
         this.orders = orders;
         this.views = views;
@@ -118,6 +123,10 @@ public class OrderService {
         require(allowed);
         orders.update(id, OrderStatus.CANCELLED, false, order.total(), reason);
         returnPoints(order);
+        if (administrator) {
+            audit.record("ORDER", "CANCELLED", id, null, audit.toJson(Map.of("status", order.status())),
+                    audit.toJson(Map.of("reason", reason)));
+        }
         log.info("event=order_cancelled orderId={} by={}", id, userId);
         return views.forClient(orders.find(id).orElseThrow(), order.clientId() == userId);
     }

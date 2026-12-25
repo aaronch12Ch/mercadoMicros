@@ -28,6 +28,8 @@
   </dependencyManagement>
 
   <dependencies>
+    <dependency><groupId>io.github.resilience4j</groupId><artifactId>resilience4j-circuitbreaker</artifactId><version>2.4.0</version></dependency>
+    <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-rabbitmq</artifactId></dependency>
     <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-validation</artifactId></dependency>
     <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-data-redis</artifactId></dependency>
     <dependency><groupId>org.springframework.security</groupId><artifactId>spring-security-oauth2-jose</artifactId></dependency>
@@ -45,6 +47,40 @@
   <build>
     <finalName>app</finalName>
     <plugins>
+      <plugin>
+        <groupId>org.jacoco</groupId>
+        <artifactId>jacoco-maven-plugin</artifactId>
+        <version>0.8.14</version>
+        <executions>
+          <execution><goals><goal>prepare-agent</goal></goals></execution>
+          <execution><id>report</id><phase>verify</phase><goals><goal>report</goal></goals></execution>
+          <execution>
+            <id>check</id>
+            <phase>verify</phase>
+            <goals><goal>check</goal></goals>
+            <configuration>
+              <!-- Mínimo en las reglas de negocio; los adaptadores a otros sistemas quedan fuera. -->
+              <excludes>
+                <exclude>**/service/Http*</exclude>
+                <exclude>**/service/InternalClient*</exclude>
+                <exclude>**/service/Breaker*</exclude>
+                <exclude>**/service/GmailMailSender*</exclude>
+                <exclude>**/service/SmtpMailSender*</exclude>
+                <exclude>**/service/S3*</exclude>
+              </excludes>
+              <rules>
+                <rule>
+                  <element>PACKAGE</element>
+                  <includes><include>*.service</include></includes>
+                  <limits>
+                    <limit><counter>LINE</counter><value>COVEREDRATIO</value><minimum>0.80</minimum></limit>
+                  </limits>
+                </rule>
+              </rules>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
       <plugin>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-maven-plugin</artifactId>

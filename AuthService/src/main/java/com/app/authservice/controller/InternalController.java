@@ -11,7 +11,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Solo para otros servicios: no devuelve datos personales. */
+/** Solo para otros servicios. */
 @RestController
 public class InternalController {
 
@@ -19,6 +19,15 @@ public class InternalController {
 
     InternalController(AccountRepository accounts) {
         this.accounts = accounts;
+    }
+
+    /** Solo AuditService lo usa, para dejar escrito quién hizo cada cambio. */
+    @GetMapping("/internal/users/{id}/author")
+    @PreAuthorize("hasRole('SERVICE')")
+    Map<String, String> author(@PathVariable long id) {
+        var account = accounts.findById(id)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "La cuenta no existe."));
+        return Map.of("name", account.name(), "email", account.email());
     }
 
     @GetMapping("/internal/users/{id}")

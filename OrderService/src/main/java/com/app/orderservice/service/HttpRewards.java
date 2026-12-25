@@ -25,6 +25,7 @@ public class HttpRewards implements Rewards {
         factory.setReadTimeout(Duration.ofSeconds(5));
         client = RestClient.builder().requestFactory(factory)
                 .baseUrl(properties.rewardUrl())
+                .requestInterceptor(new Breaker())
                 .defaultHeader("X-Service-Secret", properties.serviceSecret())
                 .build();
     }

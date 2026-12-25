@@ -26,6 +26,7 @@ public class HttpStallDirectory implements StallDirectory {
         factory.setReadTimeout(Duration.ofSeconds(5));
         client = RestClient.builder().requestFactory(factory)
                 .baseUrl(properties.marketUrl())
+                .requestInterceptor(new Breaker())
                 .defaultHeader("X-Service-Secret", properties.serviceSecret())
                 .build();
     }

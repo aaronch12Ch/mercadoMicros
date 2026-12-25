@@ -1,5 +1,7 @@
 package com.app.authservice.service;
 
+import com.app.authservice.event.AuditOutbox;
+import java.util.Map;
 import com.app.authservice.config.AppProperties;
 import com.app.authservice.dto.Requests;
 import com.app.authservice.dto.Responses;
@@ -22,6 +24,7 @@ public class UserService {
     private static final Logger log = LoggerFactory.getLogger(UserService.class);
     private static final int pageSize = 30;
 
+    private final AuditOutbox audit;
     private final AccountRepository accounts;
     private final Links links;
     private final Attempts attempts;
@@ -29,7 +32,9 @@ public class UserService {
     private final String mainEmail;
 
     UserService(AccountRepository accounts, Links links, Attempts attempts, SessionService sessions,
-            AppProperties properties) {
+            AppProperties properties,
+            AuditOutbox audit) {
+        this.audit = audit;
         this.accounts = accounts;
         this.links = links;
         this.attempts = attempts;
@@ -55,6 +60,7 @@ public class UserService {
         } catch (DuplicateKeyException duplicate) {
             throw new ApiException(HttpStatus.CONFLICT, "Ya existe una cuenta con ese correo.");
         }
+        audit.record("USER", "INVITED", id, null, null, audit.toJson(Map.of("role", request.role())));
         links.send(id, email, name, LinkPurpose.INVITATION);
         log.info("event=user_invited userId={} role={}", id, request.role());
         return view(find(id));
@@ -74,6 +80,8 @@ public class UserService {
     public void changeRole(long actorId, long id, Role role) {
         var account = modifiable(actorId, id);
         accounts.changeRole(id, role);
+        audit.record("USER", "ROLE_CHANGED", id, null, audit.toJson(Map.of("roles", account.roles())),
+                audit.toJson(Map.of("role", role)));
         sessions.publishVersion(id, account.accountVersion() + 1);
         log.info("event=role_changed userId={} role={} by={}", id, role, actorId);
     }
@@ -87,6 +95,7 @@ public class UserService {
     public void delete(long actorId, long id) {
         var account = modifiable(actorId, id);
         accounts.delete(id);
+        audit.record("USER", "DELETED", id, null, audit.toJson(Map.of("roles", account.roles())), null);
         sessions.publishVersion(id, account.accountVersion() + 1);
         log.info("event=user_deleted userId={} by={}", id, actorId);
     }

@@ -1,5 +1,7 @@
 package com.app.catalogservice.controller;
 
+import com.app.catalogservice.event.AuditOutbox;
+import org.springframework.transaction.annotation.Transactional;
 import com.app.catalogservice.dto.Requests;
 import com.app.catalogservice.exception.ApiException;
 import com.app.catalogservice.model.Category;
@@ -25,9 +27,12 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/v1")
 public class CatalogController {
 
+    private final AuditOutbox audit;
     private final CatalogRepository catalog;
 
-    CatalogController(CatalogRepository catalog) {
+    CatalogController(CatalogRepository catalog,
+            AuditOutbox audit) {
+        this.audit = audit;
         this.catalog = catalog;
     }
 
@@ -36,25 +41,34 @@ public class CatalogController {
         return catalog.categories();
     }
 
+    @Transactional
     @PostMapping("/categories")
     @PreAuthorize("hasRole('ADMIN')")
     @ResponseStatus(HttpStatus.CREATED)
     Map<String, Long> createCategory(@Valid @RequestBody Requests.Category request) {
-        return Map.of("id", catalog.createCategory(request));
+        long id = catalog.createCategory(request);
+        audit.record("CATEGORY", "CREATED", id, null, null, audit.snapshot("categories", id));
+        return Map.of("id", id);
     }
 
+    @Transactional
     @PutMapping("/categories/{id}")
     @PreAuthorize("hasRole('ADMIN')")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void updateCategory(@PathVariable long id, @Valid @RequestBody Requests.Category request) {
+        var before = audit.snapshot("categories", id);
         require(catalog.updateCategory(id, request));
+        audit.record("CATEGORY", "UPDATED", id, null, before, audit.snapshot("categories", id));
     }
 
+    @Transactional
     @DeleteMapping("/categories/{id}")
     @PreAuthorize("hasRole('ADMIN')")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void deleteCategory(@PathVariable long id) {
+        var before = audit.snapshot("categories", id);
         require(catalog.deleteCategory(id));
+        audit.record("CATEGORY", "DELETED", id, null, before, null);
     }
 
     @GetMapping("/products")
@@ -62,25 +76,34 @@ public class CatalogController {
         return catalog.products(page);
     }
 
+    @Transactional
     @PostMapping("/products")
     @PreAuthorize("hasRole('ADMIN')")
     @ResponseStatus(HttpStatus.CREATED)
     Map<String, Long> createProduct(@Valid @RequestBody Requests.Product request) {
-        return Map.of("id", catalog.createProduct(request));
+        long id = catalog.createProduct(request);
+        audit.record("PRODUCT", "CREATED", id, null, null, audit.snapshot("products", id));
+        return Map.of("id", id);
     }
 
+    @Transactional
     @PutMapping("/products/{id}")
     @PreAuthorize("hasRole('ADMIN')")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void updateProduct(@PathVariable long id, @Valid @RequestBody Requests.Product request) {
+        var before = audit.snapshot("products", id);
         require(catalog.updateProduct(id, request));
+        audit.record("PRODUCT", "UPDATED", id, null, before, audit.snapshot("products", id));
     }
 
+    @Transactional
     @DeleteMapping("/products/{id}")
     @PreAuthorize("hasRole('ADMIN')")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void deleteProduct(@PathVariable long id) {
+        var before = audit.snapshot("products", id);
         require(catalog.deleteProduct(id));
+        audit.record("PRODUCT", "DELETED", id, null, before, null);
     }
 
     private static void require(boolean found) {

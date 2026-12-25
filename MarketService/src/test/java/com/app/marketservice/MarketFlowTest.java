@@ -1,5 +1,8 @@
 package com.app.marketservice;
 
+import com.app.marketservice.event.AuditOutbox;
+import com.app.marketservice.event.UserChangeListener;
+import org.springframework.data.redis.RedisConnectionFailureException;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.app.marketservice.security.SessionRegistry;
@@ -41,7 +44,8 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
-        "JWT_ISSUER=test-issuer", "JWT_AUDIENCE=test-audience", "SERVICE_CLIENT_SECRET=service-test"})
+        "JWT_ISSUER=test-issuer", "JWT_AUDIENCE=test-audience", "SERVICE_CLIENT_SECRET=service-test",
+        "spring.rabbitmq.listener.simple.auto-startup=false", "app.audit-delay=PT1H"})
 @Import(MarketFlowTest.Fakes.class)
 class MarketFlowTest {
 
@@ -51,6 +55,7 @@ class MarketFlowTest {
     private static final RSAKey key = key();
     private static final HttpServer keys = publishKeys();
     static final Set<String> closed = ConcurrentHashMap.newKeySet();
+    static boolean redisDown;
 
     @TestConfiguration
     static class Fakes {
@@ -58,7 +63,12 @@ class MarketFlowTest {
         @Bean
         @Primary
         SessionRegistry testSessions() {
-            return token -> !closed.contains(token.getClaimAsString("sessionId"));
+            return token -> {
+                if (redisDown) {
+                    throw new RedisConnectionFailureException("caído");
+                }
+                return !closed.contains(token.getClaimAsString("sessionId"));
+            };
         }
 
         @Bean
@@ -78,6 +88,10 @@ class MarketFlowTest {
 
     @Autowired
     private JdbcClient jdbc;
+    @Autowired
+    private AuditOutbox auditOutbox;
+    @Autowired
+    private UserChangeListener userChanges;
     @Value("${local.server.port}")
     private int port;
 
@@ -217,6 +231,43 @@ class MarketFlowTest {
         var missing = HttpRequest.newBuilder(uri("/internal/zones/999999/markets"))
                 .header("X-Service-Secret", "service-test").build();
         assertThat(send(missing).statusCode()).isEqualTo(404);
+    }
+
+    @Test
+    void writesDownChangesAndKeepsThemWhileTheQueueIsDown() throws Exception {
+        var market = createMarket();
+        var stall = createStall(market, "31");
+        var saved = jdbc.sql("SELECT payload::text FROM audit_outbox WHERE routing_key = 'audit.stall.created'"
+                + " ORDER BY created_at DESC LIMIT 1").query(String.class).single();
+        assertThat(saved).contains("\"authorRole\": \"ADMIN\"", "\"entityId\": " + stall, "\"number\": \"31\"");
+
+        auditOutbox.publish();
+        assertThat(jdbc.sql("SELECT count(*) FROM audit_outbox WHERE published_at IS NOT NULL")
+                .query(Integer.class).single()).isZero();
+    }
+
+    @Test
+    void releasesTheStallOfSomeoneWhoStopsBeingAWorker() throws Exception {
+        var stall = createStall(createMarket(), "32");
+        jdbc.sql("INSERT INTO stall_members (stall_id, user_id) VALUES (?, 777)").param(Long.parseLong(stall + ""))
+                .update();
+        var members = jdbc.sql("SELECT count(*) FROM stall_members WHERE user_id = 777").query(Integer.class);
+        userChanges.apply("{\"action\":\"ROLE_CHANGED\",\"entityId\":777,\"newValue\":{\"role\":\"WORKER\"}}");
+        assertThat(members.single()).isEqualTo(1);
+        userChanges.apply("{\"action\":\"DELETED\",\"entityId\":777}");
+        assertThat(members.single()).isZero();
+    }
+
+    @Test
+    void deniesAccessWhenRedisIsDown() throws Exception {
+        redisDown = true;
+        try {
+            var request = HttpRequest.newBuilder(uri("/api/v1/stalls/mine"))
+                    .header("Authorization", "Bearer " + token(worker, "WORKER")).build();
+            assertThat(send(request).statusCode()).isEqualTo(503);
+        } finally {
+            redisDown = false;
+        }
     }
 
     private long createMarket() throws Exception {

@@ -39,7 +39,7 @@ public class SecurityConfig {
             throws Exception {
         return http
                 // La API no usa cookies de sesión, así que no hay nada que un CSRF pueda aprovechar.
-                .csrf(csrf -> csrf.disable())
+                .csrf(csrf -> csrf.disable()) // nosemgrep
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .addFilterBefore(new TokenFilter(decoder, sessions), UsernamePasswordAuthenticationFilter.class)
                 .addFilterBefore(serviceSecret, UsernamePasswordAuthenticationFilter.class)

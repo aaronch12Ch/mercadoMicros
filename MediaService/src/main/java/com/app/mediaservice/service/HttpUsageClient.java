@@ -23,6 +23,7 @@ public class HttpUsageClient implements UsageClient {
                 HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build());
         factory.setReadTimeout(Duration.ofSeconds(10));
         client = RestClient.builder().requestFactory(factory)
+                .requestInterceptor(new Breaker())
                 .defaultHeader("X-Service-Secret", properties.serviceSecret())
                 .build();
     }

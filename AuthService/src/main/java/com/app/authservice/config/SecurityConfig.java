@@ -25,7 +25,7 @@ public class SecurityConfig {
             AppProperties properties) throws Exception {
         return http
                 // La API no usa cookies de sesión, así que no hay nada que un CSRF pueda aprovechar.
-                .csrf(csrf -> csrf.disable())
+                .csrf(csrf -> csrf.disable()) // nosemgrep
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .addFilterBefore(new SessionFilter(tokens, sessions), UsernamePasswordAuthenticationFilter.class)
                 .addFilterBefore(new ServiceSecretFilter(properties.serviceSecret()),

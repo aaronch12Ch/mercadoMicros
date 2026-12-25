@@ -1,5 +1,7 @@
 package com.app.rewardservice.service;
 
+import com.app.rewardservice.event.AuditOutbox;
+import org.springframework.transaction.annotation.Transactional;
 import com.app.rewardservice.dto.Requests;
 import com.app.rewardservice.dto.Responses;
 import com.app.rewardservice.exception.ApiException;
@@ -11,10 +13,13 @@ import org.springframework.stereotype.Service;
 @Service
 public class ProgramService {
 
+    private final AuditOutbox audit;
     private final RewardRepository rewards;
     private final StallDirectory stalls;
 
-    ProgramService(RewardRepository rewards, StallDirectory stalls) {
+    ProgramService(RewardRepository rewards, StallDirectory stalls,
+            AuditOutbox audit) {
+        this.audit = audit;
         this.rewards = rewards;
         this.stalls = stalls;
     }
@@ -27,29 +32,38 @@ public class ProgramService {
         return new Responses.Program(stallId, program.pesosPerPoint(), program.active(), rewards.rewards(stallId));
     }
 
+    @Transactional
     public Responses.Program save(Actor actor, long stallId, Requests.Program request) {
         authorize(actor, stallId);
         if (actor.administrator() && !stalls.exists(stallId)) {
             throw new ApiException(HttpStatus.NOT_FOUND, "El local no existe.");
         }
+        var before = audit.snapshot("reward_programs", "stall_id", stallId);
         rewards.saveProgram(stallId, request);
+        audit.record("REWARD_PROGRAM", "SAVED", stallId, stallId, before,
+                audit.snapshot("reward_programs", "stall_id", stallId));
         return get(stallId);
     }
 
+    @Transactional
     public Responses.Program add(Actor actor, long stallId, Requests.Reward request) {
         authorize(actor, stallId);
         if (rewards.program(stallId).isEmpty()) {
             throw new ApiException(HttpStatus.CONFLICT, "Primero define cuántos pesos dan un punto.");
         }
-        rewards.createReward(stallId, request);
+        long rewardId = rewards.createReward(stallId, request);
+        audit.record("REWARD", "CREATED", rewardId, stallId, null, audit.snapshot("rewards", rewardId));
         return get(stallId);
     }
 
+    @Transactional
     public Responses.Program change(Actor actor, long stallId, long rewardId, Requests.Reward request) {
         authorize(actor, stallId);
+        var before = audit.snapshot("rewards", rewardId);
         if (!rewards.updateReward(stallId, rewardId, request)) {
             throw missing();
         }
+        audit.record("REWARD", "UPDATED", rewardId, stallId, before, audit.snapshot("rewards", rewardId));
         return get(stallId);
     }
 

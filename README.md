@@ -1,6 +1,6 @@
 # appMercado: backend
 
-Diez microservicios con Spring Boot 4.2 y Java 25. **Fases 1 y 2:** estructura, tablas, entorno local, registro, acceso en dos pasos, sesiones, contraseñas, invitaciones y usuarios. **Fase 3:** zonas, mercados, locales y trabajadores. **Fase 4:** productos, precios por calidad, historial e imágenes. **Fase 5:** pedidos. **Fase 6:** reparto y ubicación. **Fase 7:** puntos y premios. Los demás servicios solo responden `/actuator/health`.
+Diez microservicios con Spring Boot 4.2 y Java 25. **Fases 1 y 2:** estructura, tablas, entorno local, registro, acceso en dos pasos, sesiones, contraseñas, invitaciones y usuarios. **Fase 3:** zonas, mercados, locales y trabajadores. **Fase 4:** productos, precios por calidad, historial e imágenes. **Fase 5:** pedidos. **Fase 6:** reparto y ubicación. **Fase 7:** puntos y premios. **Fase 8:** historial de cambios, fallos entre servicios y seguridad. Los demás servicios solo responden `/actuator/health`.
 
 ## En tu PC
 
@@ -120,6 +120,18 @@ OrderService decide quién lleva cada pedido, así que dos repartidores no puede
 
 El premio se usa al pedir, con `rewardId` en `POST orders`: uno por pedido, y descuenta solo en su local. Los puntos se suman al entregarse, sobre lo pagado en cada local, sin envío y redondeando hacia abajo. Si el pedido se cancela o ese local rechaza su parte, regresan. El aviso viaja por RabbitMQ; si está caído, espera en PostgreSQL.
 
+## Historial de cambios
+
+`GET /api/v1/audit` (solo administrador), con `entity`, `action`, `from`, `to` y `page`. Registra cuentas, zonas, mercados, locales, catálogo, precios, premios y cancelaciones hechas por un administrador. No se puede modificar ni borrar. Al eliminar o cambiar de rol a un trabajador, se libera su local.
+
+## Cuando un servicio falla
+
+Las llamadas entre servicios tienen tiempo máximo y un circuit breaker: tras fallar la mitad de al menos 5 llamadas, se deja de llamar 10 segundos y se responde `503`. Los avisos esperan en PostgreSQL mientras RabbitMQ no responda.
+
+## Revisiones en GitHub
+
+Además de las pruebas (mínimo 80 % de cobertura en las reglas) y de analizar cada imagen, `Security.yml` busca secretos (Gitleaks), analiza el código (Semgrep), revisa dependencias (Trivy) y genera el inventario (SBOM) en cada pull request y cada lunes.
+
 ## Bases de datos en Neon
 
 1. Crea un proyecto en Neon con PostgreSQL 18, en la misma región que usarás en Render.
@@ -167,12 +179,10 @@ Van en el `.env` de `MediaService` (local) o en el panel de Render. No se escrib
 
 ## Pendiente
 
+- Fijar por huella las imágenes base de Docker.
+- Límite de pedidos en curso por cliente: hoy no hay, y con pago en efectivo se pueden hacer pedidos falsos.
+- Si se da de baja a un repartidor con un pedido en curso, el administrador debe cancelarlo.
 - Imagen de los premios.
 - Reenviar los avisos que caigan en la cola `rewards.orders.dead`.
 - Direcciones guardadas del cliente; hoy cada pedido lleva la dirección escrita.
-- Quitar de su local al trabajador que se elimina o cambia de rol (llega con los eventos). Ya no puede entrar como trabajador, pero la asignación queda.
-- Historial de cambios de usuarios (llega con AuditService).
-- Circuit breaker en las llamadas entre servicios.
-- Fijar por huella las imágenes de Docker.
-- Añadir a CI Gitleaks, Semgrep, Trivy, SBOM y cobertura.
 - Proteger `main` en GitHub.

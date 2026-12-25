@@ -7,6 +7,9 @@ spring:
       url: ${REDIS_URL:redis://localhost:6379}
       timeout: 2s
       connect-timeout: 2s
+  rabbitmq:
+    addresses: ${RABBITMQ_URL:amqp://localhost:5672}
+    publisher-confirm-type: simple
   application:
     name: auth-service
   datasource:
@@ -18,6 +21,8 @@ spring:
 
 management:
   health:
+    rabbit:
+      enabled: false
     redis:
       enabled: false
   endpoints:

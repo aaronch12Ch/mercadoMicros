@@ -22,6 +22,7 @@ public class HttpNotifier implements Notifier {
         factory.setReadTimeout(Duration.ofSeconds(15));
         client = RestClient.builder().requestFactory(factory)
                 .baseUrl(properties.notificationUrl())
+                .requestInterceptor(new Breaker())
                 .defaultHeader("X-Service-Secret", properties.serviceSecret())
                 .build();
     }

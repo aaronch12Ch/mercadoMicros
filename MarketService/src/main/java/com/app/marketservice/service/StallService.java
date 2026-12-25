@@ -1,5 +1,8 @@
 package com.app.marketservice.service;
 
+import com.app.marketservice.event.AuditOutbox;
+import java.util.Map;
+import org.springframework.transaction.annotation.Transactional;
 import com.app.marketservice.dto.Requests;
 import com.app.marketservice.exception.ApiException;
 import com.app.marketservice.model.Stall;
@@ -15,10 +18,13 @@ public class StallService {
 
     private static final Logger log = LoggerFactory.getLogger(StallService.class);
 
+    private final AuditOutbox audit;
     private final MarketRepository markets;
     private final UserDirectory users;
 
-    StallService(MarketRepository markets, UserDirectory users) {
+    StallService(MarketRepository markets, UserDirectory users,
+            AuditOutbox audit) {
+        this.audit = audit;
         this.markets = markets;
         this.users = users;
     }
@@ -28,22 +34,31 @@ public class StallService {
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "El local no existe."));
     }
 
+    @Transactional
     public Stall create(Requests.Stall request) {
-        return find(markets.createStall(request));
+        var stall = find(markets.createStall(request));
+        audit.record("STALL", "CREATED", stall.id(), stall.id(), null, audit.snapshot("stalls", stall.id()));
+        return stall;
     }
 
+    @Transactional
     public Stall update(long id, Requests.Stall request) {
         find(id);
+        var before = audit.snapshot("stalls", id);
         if (request.version() == null || !markets.updateStall(id, request)) {
             throw new ApiException(HttpStatus.CONFLICT, "El local cambió. Vuelve a cargarlo antes de guardar.");
         }
+        audit.record("STALL", "UPDATED", id, id, before, audit.snapshot("stalls", id));
         return find(id);
     }
 
+    @Transactional
     public void delete(long id) {
+        var before = audit.snapshot("stalls", id);
         if (!markets.deleteStall(id)) {
             throw new ApiException(HttpStatus.NOT_FOUND, "El local no existe.");
         }
+        audit.record("STALL", "DELETED", id, id, before, null);
         log.info("event=stall_deleted stallId={}", id);
     }
 
@@ -66,6 +81,7 @@ public class StallService {
         return markets.members(id);
     }
 
+    @Transactional
     public void addMember(long id, long userId) {
         find(id);
         if (!users.isWorker(userId)) {
@@ -75,13 +91,16 @@ public class StallService {
             throw new ApiException(HttpStatus.CONFLICT, "Ese trabajador ya atiende un local.");
         }
         markets.addMember(id, userId);
+        audit.record("STALL", "MEMBER_ADDED", id, id, null, audit.toJson(Map.of("userId", userId)));
         log.info("event=member_added stallId={} userId={}", id, userId);
     }
 
+    @Transactional
     public void removeMember(long id, long userId) {
         if (!markets.removeMember(id, userId)) {
             throw new ApiException(HttpStatus.NOT_FOUND, "Ese trabajador no atiende este local.");
         }
+        audit.record("STALL", "MEMBER_REMOVED", id, id, audit.toJson(Map.of("userId", userId)), null);
         log.info("event=member_removed stallId={} userId={}", id, userId);
     }
 }

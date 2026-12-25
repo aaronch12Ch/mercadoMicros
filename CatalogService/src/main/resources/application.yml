@@ -9,6 +9,9 @@ spring:
       connect-timeout: 2s
   mongodb:
     uri: ${MONGO_URL:}
+  rabbitmq:
+    addresses: ${RABBITMQ_URL:amqp://localhost:5672}
+    publisher-confirm-type: simple
   application:
     name: catalog-service
   datasource:
@@ -20,6 +23,8 @@ spring:
 
 management:
   health:
+    rabbit:
+      enabled: false
     redis:
       enabled: false
     mongodb:

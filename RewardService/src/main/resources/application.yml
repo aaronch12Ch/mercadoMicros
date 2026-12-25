@@ -9,6 +9,7 @@ spring:
       connect-timeout: 2s
   rabbitmq:
     addresses: ${RABBITMQ_URL:amqp://localhost:5672}
+    publisher-confirm-type: simple
     listener:
       simple:
         default-requeue-rejected: false

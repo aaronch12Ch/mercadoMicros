@@ -1,5 +1,6 @@
 package com.app.catalogservice.service;
 
+import com.app.catalogservice.event.AuditOutbox;
 import com.app.catalogservice.dto.Requests;
 import com.app.catalogservice.exception.ApiException;
 import com.app.catalogservice.model.Offer;
@@ -15,13 +16,16 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class OfferService {
 
+    private final AuditOutbox audit;
     private final CatalogRepository catalog;
     private final OutboxRepository outbox;
     private final PriceHistoryStore history;
     private final StallDirectory stalls;
 
     OfferService(CatalogRepository catalog, OutboxRepository outbox, PriceHistoryStore history,
-            StallDirectory stalls) {
+            StallDirectory stalls,
+            AuditOutbox audit) {
+        this.audit = audit;
         this.catalog = catalog;
         this.outbox = outbox;
         this.history = history;
@@ -53,6 +57,7 @@ public class OfferService {
         }
         var offer = find(stallId, catalog.createOffer(stallId, request));
         outbox.priceChanged(offer, null, actor.userId());
+        audit.record("PRICE", "CREATED", offer.id(), stallId, null, audit.snapshot("stall_products", offer.id()));
         return offer;
     }
 
@@ -65,10 +70,12 @@ public class OfferService {
                 && before.available() == request.available()) {
             return before;
         }
+        var previous = audit.snapshot("stall_products", id);
         if (!catalog.updateOffer(id, request)) {
             throw new ApiException(HttpStatus.CONFLICT, "El precio cambió. Vuelve a cargarlo antes de guardar.");
         }
         var after = find(stallId, id);
+        audit.record("PRICE", "UPDATED", id, stallId, previous, audit.snapshot("stall_products", id));
         if (before.price().compareTo(after.price()) != 0) {
             outbox.priceChanged(after, before.price(), actor.userId());
         }

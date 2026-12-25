@@ -21,6 +21,7 @@ final class InternalClient {
                 HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build());
         factory.setReadTimeout(Duration.ofSeconds(5));
         return RestClient.builder().requestFactory(factory).baseUrl(url)
+                .requestInterceptor(new Breaker())
                 .defaultHeader("X-Service-Secret", secret).build();
     }
 

@@ -39,6 +39,7 @@ services:
       context: .
       dockerfile: ApiGateway/Dockerfile
     environment:
+      AUDIT_URL: http://audit-service:8088
       AUTH_URL: http://auth-service:8081
       MARKET_URL: http://market-service:8082
       CATALOG_URL: http://catalog-service:8083
@@ -56,6 +57,7 @@ services:
       context: .
       dockerfile: AuthService/Dockerfile
     environment:
+      RABBITMQ_URL: amqp://rabbitmq:5672
       DB_URL: jdbc:postgresql://postgres:5432/auth
       DB_USERNAME: auth_app
       DB_PASSWORD: local-only-password
@@ -79,6 +81,7 @@ services:
       context: .
       dockerfile: MarketService/Dockerfile
     environment:
+      RABBITMQ_URL: amqp://rabbitmq:5672
       DB_URL: jdbc:postgresql://postgres:5432/market
       DB_USERNAME: market_app
       DB_PASSWORD: local-only-password
@@ -97,6 +100,7 @@ services:
       context: .
       dockerfile: CatalogService/Dockerfile
     environment:
+      RABBITMQ_URL: amqp://rabbitmq:5672
       DB_URL: jdbc:postgresql://postgres:5432/catalog
       DB_USERNAME: catalog_app
       DB_PASSWORD: local-only-password
@@ -201,6 +205,12 @@ services:
       context: .
       dockerfile: AuditService/Dockerfile
     environment:
+      REDIS_URL: redis://redis:6379
+      AUTH_URL: http://auth-service:8081
+      JWT_ISSUER: app-mercado
+      JWT_AUDIENCE: app-mercado-web
+      SERVICE_CLIENT_SECRET: local-only-service
+      RABBITMQ_URL: amqp://rabbitmq:5672
       DB_URL: jdbc:postgresql://postgres:5432/audit
       DB_USERNAME: audit_app
       DB_PASSWORD: local-only-password

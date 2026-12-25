@@ -31,6 +31,8 @@ services:
         sync: false
       - key: REWARD_URL
         sync: false
+      - key: AUDIT_URL
+        sync: false
   - type: web
     name: mercado-auth-service
     runtime: docker
@@ -66,6 +68,8 @@ services:
         sync: false
       - key: GATEWAY_SECRET
         sync: false
+      - key: RABBITMQ_URL
+        sync: false
   - type: web
     name: mercado-market-service
     runtime: docker
@@ -90,6 +94,8 @@ services:
       - key: JWT_AUDIENCE
         sync: false
       - key: SERVICE_CLIENT_SECRET
+        sync: false
+      - key: RABBITMQ_URL
         sync: false
   - type: web
     name: mercado-catalog-service
@@ -119,6 +125,8 @@ services:
       - key: SERVICE_CLIENT_SECRET
         sync: false
       - key: MARKET_URL
+        sync: false
+      - key: RABBITMQ_URL
         sync: false
   - type: web
     name: mercado-order-service
@@ -260,6 +268,18 @@ services:
       - key: DB_USERNAME
         sync: false
       - key: DB_PASSWORD
+        sync: false
+      - key: REDIS_URL
+        sync: false
+      - key: AUTH_URL
+        sync: false
+      - key: JWT_ISSUER
+        sync: false
+      - key: JWT_AUDIENCE
+        sync: false
+      - key: SERVICE_CLIENT_SECRET
+        sync: false
+      - key: RABBITMQ_URL
         sync: false
   - type: web
     name: mercado-notification-service

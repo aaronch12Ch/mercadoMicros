@@ -50,6 +50,7 @@ class ApiGatewayApplicationTest {
         registry.add("AUTH_URL", () -> "http://localhost:" + auth.getAddress().getPort());
         registry.add("MARKET_URL", () -> "http://localhost:" + auth.getAddress().getPort());
         registry.add("CATALOG_URL", () -> "http://localhost:" + catalog.getAddress().getPort());
+        registry.add("AUDIT_URL", () -> "http://localhost:" + auth.getAddress().getPort());
         registry.add("REWARD_URL", () -> "http://localhost:" + auth.getAddress().getPort());
         registry.add("DELIVERY_URL", () -> "http://localhost:" + auth.getAddress().getPort());
         registry.add("ORDER_URL", () -> "http://localhost:" + auth.getAddress().getPort());
@@ -120,6 +121,11 @@ class ApiGatewayApplicationTest {
     void forwardsRewardRoutes() throws Exception {
         assertThat(send(request("/api/v1/rewards/balances").build()).statusCode()).isEqualTo(200);
         assertThat(send(request("/api/v1/stalls/1/reward-program").build()).statusCode()).isEqualTo(200);
+    }
+
+    @Test
+    void forwardsAuditRoute() throws Exception {
+        assertThat(send(request("/api/v1/audit").build()).statusCode()).isEqualTo(200);
     }
 
     @Test
