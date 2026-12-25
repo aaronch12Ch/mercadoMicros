@@ -1,0 +1,28 @@
+package com.app.marketservice.controller;
+
+import com.app.marketservice.repository.MarketRepository;
+import java.util.Map;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RestController;
+
+/** Para que otros servicios sepan qué local atiende un trabajador. */
+@RestController
+public class InternalController {
+
+    private final MarketRepository markets;
+
+    InternalController(MarketRepository markets) {
+        this.markets = markets;
+    }
+
+    @GetMapping("/internal/members/{userId}")
+    @PreAuthorize("hasRole('SERVICE')")
+    ResponseEntity<Map<String, Long>> stallOf(@PathVariable long userId) {
+        return markets.stallOf(userId)
+                .map(stall -> ResponseEntity.ok(Map.of("stallId", stall)))
+                .orElseGet(() -> ResponseEntity.notFound().build());
+    }
+}

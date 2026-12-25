@@ -46,6 +46,7 @@ class ApiGatewayApplicationTest {
     @DynamicPropertySource
     static void properties(DynamicPropertyRegistry registry) {
         registry.add("AUTH_URL", () -> "http://localhost:" + auth.getAddress().getPort());
+        registry.add("MARKET_URL", () -> "http://localhost:" + auth.getAddress().getPort());
     }
 
     @Value("${local.server.port}")
@@ -72,6 +73,12 @@ class ApiGatewayApplicationTest {
     void forwardsUserRoutes() throws Exception {
         assertThat(send(request("/api/v1/users").build()).statusCode()).isEqualTo(200);
         assertThat(send(request("/api/v1/users/5").build()).statusCode()).isEqualTo(200);
+    }
+
+    @Test
+    void forwardsMarketRoutes() throws Exception {
+        assertThat(send(request("/api/v1/zones").build()).statusCode()).isEqualTo(200);
+        assertThat(send(request("/api/v1/stalls/5/members").build()).statusCode()).isEqualTo(200);
     }
 
     @Test

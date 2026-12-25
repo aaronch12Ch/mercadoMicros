@@ -1,5 +1,6 @@
 package com.app.authservice.config;
 
+import com.app.authservice.security.ServiceSecretFilter;
 import com.app.authservice.security.SessionFilter;
 import com.app.authservice.security.TokenService;
 import com.app.authservice.service.SessionService;
@@ -20,13 +21,15 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 public class SecurityConfig {
 
     @Bean
-    SecurityFilterChain securityFilterChain(HttpSecurity http, TokenService tokens, SessionService sessions)
-            throws Exception {
+    SecurityFilterChain securityFilterChain(HttpSecurity http, TokenService tokens, SessionService sessions,
+            AppProperties properties) throws Exception {
         return http
                 // La API no usa cookies de sesión, así que no hay nada que un CSRF pueda aprovechar.
                 .csrf(csrf -> csrf.disable())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .addFilterBefore(new SessionFilter(tokens, sessions), UsernamePasswordAuthenticationFilter.class)
+                .addFilterBefore(new ServiceSecretFilter(properties.serviceSecret()),
+                        UsernamePasswordAuthenticationFilter.class)
                 .authorizeHttpRequests(requests -> requests
                         .requestMatchers("/actuator/health", "/actuator/health/**", "/.well-known/jwks.json", "/error")
                         .permitAll()
@@ -37,6 +40,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/v1/auth/session/renew", "/api/v1/auth/logout", "/api/v1/auth/password")
                         .authenticated()
                         .requestMatchers("/api/v1/users", "/api/v1/users/**").hasRole("ADMIN")
+                        .requestMatchers("/internal/users/*").hasRole("SERVICE")
                         .anyRequest().denyAll())
                 .exceptionHandling(errors -> errors
                         .authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))

@@ -1,6 +1,6 @@
 # appMercado: backend
 
-Diez microservicios con Spring Boot 4.2 y Java 25. **Fases 1 y 2:** estructura, tablas, entorno local, registro, acceso en dos pasos, sesiones, contraseñas, invitaciones y usuarios. Los demás servicios solo responden `/actuator/health`.
+Diez microservicios con Spring Boot 4.2 y Java 25. **Fases 1 y 2:** estructura, tablas, entorno local, registro, acceso en dos pasos, sesiones, contraseñas, invitaciones y usuarios. **Fase 3:** zonas, mercados, locales y trabajadores. Los demás servicios solo responden `/actuator/health`.
 
 ## En tu PC
 
@@ -58,6 +58,18 @@ openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out clave.pem
 
 Pega su contenido en Render y borra el archivo. `GATEWAY_SECRET` es el mismo en ApiGateway y AuthService, y `SERVICE_CLIENT_SECRET` en AuthService y NotificationService. En Render, `TRUSTED_PROXY=true`.
 
+## Zonas, mercados y locales
+
+| Ruta (`/api/v1/...`) | Quién |
+|---|---|
+| `GET zones`, `markets?zoneId=`, `markets/{id}`, `stalls?marketId=`, `stalls/{id}` | Cualquiera |
+| `POST`, `PUT`, `DELETE` de `zones`, `markets`, `stalls` | Administrador |
+| `GET`, `POST stalls/{id}/members`, `DELETE stalls/{id}/members/{userId}` | Administrador |
+| `GET stalls/mine` | Trabajador |
+| `PUT stalls/{id}/open` | Administrador, o el trabajador de ese local |
+
+Para editar un local se envía la `version` que se leyó; si alguien guardó antes, responde `409`.
+
 ## Bases de datos en Neon
 
 1. Crea un proyecto en Neon con PostgreSQL 18, en la misma región que usarás en Render.
@@ -105,6 +117,7 @@ Van en el `.env` de `MediaService` (local) o en el panel de Render. No se escrib
 
 ## Pendiente
 
+- Quitar de su local al trabajador que se elimina o cambia de rol (llega con los eventos). Ya no puede entrar como trabajador, pero la asignación queda.
 - Historial de cambios de usuarios (llega con AuditService).
 - Circuit breaker en las llamadas entre servicios.
 - Fijar por huella las imágenes de Docker.

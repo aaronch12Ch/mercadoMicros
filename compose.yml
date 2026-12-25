@@ -40,6 +40,7 @@ services:
       dockerfile: ApiGateway/Dockerfile
     environment:
       AUTH_URL: http://auth-service:8081
+      MARKET_URL: http://market-service:8082
       REDIS_URL: redis://redis:6379
       GATEWAY_SECRET: local-only-gateway
     ports: ["127.0.0.1:8080:8080"]
@@ -76,6 +77,11 @@ services:
       DB_URL: jdbc:postgresql://postgres:5432/market
       DB_USERNAME: market_app
       DB_PASSWORD: local-only-password
+      REDIS_URL: redis://redis:6379
+      AUTH_URL: http://auth-service:8081
+      JWT_ISSUER: app-mercado
+      JWT_AUDIENCE: app-mercado-web
+      SERVICE_CLIENT_SECRET: local-only-service
     depends_on:
       postgres:
         condition: service_healthy

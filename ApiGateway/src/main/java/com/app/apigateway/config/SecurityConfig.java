@@ -39,8 +39,11 @@ public class SecurityConfig {
                 .addFilterAfter(new RateLimitFilter(counter, limit, secret, trustedProxy), HeaderWriterFilter.class)
                 .authorizeHttpRequests(requests -> requests
                         .requestMatchers("/actuator/health", "/actuator/health/**", "/error").permitAll()
-                        // AuthService comprueba los permisos de cada una.
-                        .requestMatchers("/api/v1/auth/**", "/api/v1/users", "/api/v1/users/**").permitAll()
+                        // Cada servicio comprueba los permisos de sus rutas.
+                        .requestMatchers("/api/v1/auth/**", "/api/v1/users", "/api/v1/users/**", "/api/v1/zones",
+                                "/api/v1/zones/**", "/api/v1/markets", "/api/v1/markets/**", "/api/v1/stalls",
+                                "/api/v1/stalls/**")
+                        .permitAll()
                         .anyRequest().denyAll())
                 .exceptionHandling(errors -> errors
                         .authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))

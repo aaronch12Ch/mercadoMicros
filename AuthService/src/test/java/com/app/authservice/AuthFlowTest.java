@@ -369,6 +369,16 @@ class AuthFlowTest {
         assertThat(login("bea@example.test", password).statusCode()).isEqualTo(200);
     }
 
+    @Test
+    void theInternalQueryNeedsTheServiceSecret() throws Exception {
+        var id = jdbc.sql("SELECT id FROM users").query(Long.class).single();
+        var path = "/internal/users/" + id;
+        assertThat(send("GET", path, null, null).statusCode()).isEqualTo(401);
+        assertThat(send("GET", path, null, adminToken()).statusCode()).isEqualTo(403);
+        var request = HttpRequest.newBuilder(uri(path)).header("X-Service-Secret", "service-test").build();
+        assertThat(send(request).body()).isEqualTo("{\"roles\":[\"ADMIN\"]}");
+    }
+
     private String adminToken() throws Exception {
         return field(signIn("admin@example.test", "admin-test-password"), "token");
     }
