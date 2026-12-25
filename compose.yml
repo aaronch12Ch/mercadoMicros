@@ -1,0 +1,148 @@
+# docker compose up -d                  levanta las bases y los servicios simulados
+# docker compose --profile apps up -d   levanta también los microservicios
+# Las contraseñas de aquí son de mentira y solo sirven en tu PC.
+services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_PASSWORD: local-only-password
+    ports: ["127.0.0.1:5432:5432"]
+    volumes:
+      - postgres-data:/var/lib/postgresql
+      - ./database/InitLocal.sql:/docker-entrypoint-initdb.d/InitLocal.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres"]
+      interval: 5s
+      retries: 20
+  mongo:
+    image: mongo:8
+    ports: ["127.0.0.1:27017:27017"]
+    volumes: ["mongo-data:/data/db"]
+  redis:
+    image: redis:8
+    ports: ["127.0.0.1:6379:6379"]
+  rabbitmq:
+    image: rabbitmq:4-management
+    ports: ["127.0.0.1:5672:5672", "127.0.0.1:15672:15672"]
+  mail:
+    image: axllent/mailpit:latest
+    ports: ["127.0.0.1:8025:8025", "127.0.0.1:1025:1025"]
+  s3:
+    image: adobe/s3mock:latest
+    environment:
+      COM_ADOBE_TESTING_S3MOCK_STORE_INITIAL_BUCKETS: app-mercado-local
+    ports: ["127.0.0.1:9090:9090"]
+
+  api-gateway:
+    profiles: [apps]
+    build:
+      context: .
+      dockerfile: ApiGateway/Dockerfile
+    ports: ["8080:8080"]
+
+  auth-service:
+    profiles: [apps]
+    build:
+      context: .
+      dockerfile: AuthService/Dockerfile
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/auth
+      DB_USERNAME: auth_app
+      DB_PASSWORD: local-only-password
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  market-service:
+    profiles: [apps]
+    build:
+      context: .
+      dockerfile: MarketService/Dockerfile
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/market
+      DB_USERNAME: market_app
+      DB_PASSWORD: local-only-password
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  catalog-service:
+    profiles: [apps]
+    build:
+      context: .
+      dockerfile: CatalogService/Dockerfile
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/catalog
+      DB_USERNAME: catalog_app
+      DB_PASSWORD: local-only-password
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  order-service:
+    profiles: [apps]
+    build:
+      context: .
+      dockerfile: OrderService/Dockerfile
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/orders
+      DB_USERNAME: orders_app
+      DB_PASSWORD: local-only-password
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  delivery-service:
+    profiles: [apps]
+    build:
+      context: .
+      dockerfile: DeliveryService/Dockerfile
+
+  reward-service:
+    profiles: [apps]
+    build:
+      context: .
+      dockerfile: RewardService/Dockerfile
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/reward
+      DB_USERNAME: reward_app
+      DB_PASSWORD: local-only-password
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  media-service:
+    profiles: [apps]
+    build:
+      context: .
+      dockerfile: MediaService/Dockerfile
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/media
+      DB_USERNAME: media_app
+      DB_PASSWORD: local-only-password
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  audit-service:
+    profiles: [apps]
+    build:
+      context: .
+      dockerfile: AuditService/Dockerfile
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/audit
+      DB_USERNAME: audit_app
+      DB_PASSWORD: local-only-password
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  notification-service:
+    profiles: [apps]
+    build:
+      context: .
+      dockerfile: NotificationService/Dockerfile
+
+volumes:
+  postgres-data:
+  mongo-data:

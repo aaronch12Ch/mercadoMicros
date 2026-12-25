@@ -1,0 +1,36 @@
+name: AuditService
+
+on:
+  pull_request:
+    paths: ["AuditService/**", "Checkstyle.xml", ".github/workflows/AuditService.yml"]
+  push:
+    branches: [main]
+    paths: ["AuditService/**", "Checkstyle.xml", ".github/workflows/AuditService.yml"]
+  schedule:
+    - cron: "0 14 * * 1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: audit-service-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: AuditService
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+      - run: mvn -B -ntp verify
+      - run: docker build -f Dockerfile -t audit-service:${{ github.sha }} ..

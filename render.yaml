@@ -1,0 +1,144 @@
+# Blueprint de Render. Los valores con sync: false se escriben en el panel de Render.
+services:
+  - type: web
+    name: mercado-api-gateway
+    runtime: docker
+    plan: free
+    dockerfilePath: ./ApiGateway/Dockerfile
+    dockerContext: .
+    healthCheckPath: /actuator/health
+    autoDeployTrigger: "off"
+  - type: web
+    name: mercado-auth-service
+    runtime: docker
+    plan: free
+    dockerfilePath: ./AuthService/Dockerfile
+    dockerContext: .
+    healthCheckPath: /actuator/health
+    autoDeployTrigger: "off"
+    envVars:
+      - key: DB_URL
+        sync: false
+      - key: DB_USERNAME
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+  - type: web
+    name: mercado-market-service
+    runtime: docker
+    plan: free
+    dockerfilePath: ./MarketService/Dockerfile
+    dockerContext: .
+    healthCheckPath: /actuator/health
+    autoDeployTrigger: "off"
+    envVars:
+      - key: DB_URL
+        sync: false
+      - key: DB_USERNAME
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+  - type: web
+    name: mercado-catalog-service
+    runtime: docker
+    plan: free
+    dockerfilePath: ./CatalogService/Dockerfile
+    dockerContext: .
+    healthCheckPath: /actuator/health
+    autoDeployTrigger: "off"
+    envVars:
+      - key: DB_URL
+        sync: false
+      - key: DB_USERNAME
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: MONGO_URL
+        sync: false
+  - type: web
+    name: mercado-order-service
+    runtime: docker
+    plan: free
+    dockerfilePath: ./OrderService/Dockerfile
+    dockerContext: .
+    healthCheckPath: /actuator/health
+    autoDeployTrigger: "off"
+    envVars:
+      - key: DB_URL
+        sync: false
+      - key: DB_USERNAME
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+  - type: web
+    name: mercado-delivery-service
+    runtime: docker
+    plan: free
+    dockerfilePath: ./DeliveryService/Dockerfile
+    dockerContext: .
+    healthCheckPath: /actuator/health
+    autoDeployTrigger: "off"
+    envVars:
+      - key: MONGO_URL
+        sync: false
+  - type: web
+    name: mercado-reward-service
+    runtime: docker
+    plan: free
+    dockerfilePath: ./RewardService/Dockerfile
+    dockerContext: .
+    healthCheckPath: /actuator/health
+    autoDeployTrigger: "off"
+    envVars:
+      - key: DB_URL
+        sync: false
+      - key: DB_USERNAME
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+  - type: web
+    name: mercado-media-service
+    runtime: docker
+    plan: free
+    dockerfilePath: ./MediaService/Dockerfile
+    dockerContext: .
+    healthCheckPath: /actuator/health
+    autoDeployTrigger: "off"
+    envVars:
+      - key: DB_URL
+        sync: false
+      - key: DB_USERNAME
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: AWS_REGION
+        sync: false
+      - key: S3_BUCKET
+        sync: false
+      - key: AWS_ACCESS_KEY_ID
+        sync: false
+      - key: AWS_SECRET_ACCESS_KEY
+        sync: false
+  - type: web
+    name: mercado-audit-service
+    runtime: docker
+    plan: free
+    dockerfilePath: ./AuditService/Dockerfile
+    dockerContext: .
+    healthCheckPath: /actuator/health
+    autoDeployTrigger: "off"
+    envVars:
+      - key: DB_URL
+        sync: false
+      - key: DB_USERNAME
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+  - type: web
+    name: mercado-notification-service
+    runtime: docker
+    plan: free
+    dockerfilePath: ./NotificationService/Dockerfile
+    dockerContext: .
+    healthCheckPath: /actuator/health
+    autoDeployTrigger: "off"

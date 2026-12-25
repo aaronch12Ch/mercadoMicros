@@ -1,0 +1,16 @@
+FROM maven:3.9-eclipse-temurin-25 AS build
+WORKDIR /workspace/AuditService
+COPY Checkstyle.xml /workspace/Checkstyle.xml
+COPY AuditService/pom.xml .
+RUN mvn -B -ntp dependency:go-offline
+COPY AuditService/src src
+RUN mvn -B -ntp package -DskipTests
+
+FROM eclipse-temurin:25-jre
+RUN apt-get update && apt-get upgrade -y && rm -rf /var/lib/apt/lists/* \
+    && useradd --system --uid 10001 app
+WORKDIR /app
+COPY --from=build /workspace/AuditService/target/app.jar app.jar
+USER 10001
+EXPOSE 8088
+ENTRYPOINT ["java", "-XX:MaxRAMPercentage=70", "-jar", "app.jar"]
