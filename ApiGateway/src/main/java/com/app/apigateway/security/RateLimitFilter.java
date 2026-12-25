@@ -15,6 +15,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
 
     private static final Logger log = LoggerFactory.getLogger(RateLimitFilter.class);
     private static final long maxBytes = 1_048_576;
+    private static final long maxImageBytes = 6L * 1_048_576;
 
     private final RequestCounter counter;
     private final int limit;
@@ -36,7 +37,8 @@ public class RateLimitFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
-        if (request.getContentLengthLong() > maxBytes) {
+        var allowed = request.getRequestURI().startsWith("/api/v1/media/") ? maxImageBytes : maxBytes;
+        if (request.getContentLengthLong() > allowed) {
             response.setStatus(413);
             return;
         }

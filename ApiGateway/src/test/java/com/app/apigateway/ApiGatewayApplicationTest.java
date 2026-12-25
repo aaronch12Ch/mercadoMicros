@@ -32,6 +32,8 @@ class ApiGatewayApplicationTest {
     static final Map<String, Long> counts = new ConcurrentHashMap<>();
     static volatile Headers received;
     static final HttpServer auth = startAuth();
+    static final HttpServer catalog = startCatalog();
+    static volatile String catalogPath;
 
     @TestConfiguration
     static class FakeCounter {
@@ -47,6 +49,8 @@ class ApiGatewayApplicationTest {
     static void properties(DynamicPropertyRegistry registry) {
         registry.add("AUTH_URL", () -> "http://localhost:" + auth.getAddress().getPort());
         registry.add("MARKET_URL", () -> "http://localhost:" + auth.getAddress().getPort());
+        registry.add("CATALOG_URL", () -> "http://localhost:" + catalog.getAddress().getPort());
+        registry.add("MEDIA_URL", () -> "http://localhost:" + auth.getAddress().getPort());
     }
 
     @Value("${local.server.port}")
@@ -56,6 +60,7 @@ class ApiGatewayApplicationTest {
     void clear() {
         counts.clear();
         received = null;
+        catalogPath = null;
     }
 
     @Test
@@ -79,6 +84,22 @@ class ApiGatewayApplicationTest {
     void forwardsMarketRoutes() throws Exception {
         assertThat(send(request("/api/v1/zones").build()).statusCode()).isEqualTo(200);
         assertThat(send(request("/api/v1/stalls/5/members").build()).statusCode()).isEqualTo(200);
+    }
+
+    @Test
+    void catalogRoutesWinOverMarketRoutes() throws Exception {
+        assertThat(send(request("/api/v1/stalls/5/products").build()).statusCode()).isEqualTo(200);
+        assertThat(catalogPath).isEqualTo("/api/v1/stalls/5/products");
+        catalogPath = null;
+        assertThat(send(request("/api/v1/stalls/5").build()).statusCode()).isEqualTo(200);
+        assertThat(catalogPath).isNull();
+    }
+
+    @Test
+    void onlyImagesMayBeLargerThanOneMegabyte() throws Exception {
+        var body = HttpRequest.BodyPublishers.ofByteArray(new byte[2 * 1_048_576]);
+        assertThat(send(request("/api/v1/media/images").POST(body).build()).statusCode()).isEqualTo(200);
+        assertThat(send(request("/api/v1/products").POST(body).build()).statusCode()).isEqualTo(413);
     }
 
     @Test
@@ -115,11 +136,27 @@ class ApiGatewayApplicationTest {
         }
     }
 
+    private static HttpServer startCatalog() {
+        try {
+            var server = HttpServer.create(new InetSocketAddress("localhost", 0), 0);
+            server.createContext("/", exchange -> {
+                catalogPath = exchange.getRequestURI().getPath();
+                exchange.sendResponseHeaders(200, -1);
+                exchange.close();
+            });
+            server.start();
+            return server;
+        } catch (IOException failure) {
+            throw new IllegalStateException(failure);
+        }
+    }
+
     private static HttpServer startAuth() {
         try {
             var server = HttpServer.create(new InetSocketAddress("localhost", 0), 0);
             server.createContext("/", exchange -> {
                 received = exchange.getRequestHeaders();
+                exchange.getRequestBody().readAllBytes();
                 exchange.sendResponseHeaders(200, -1);
                 exchange.close();
             });

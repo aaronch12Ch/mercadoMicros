@@ -4,6 +4,7 @@ import com.app.marketservice.dto.Requests;
 import com.app.marketservice.model.Market;
 import com.app.marketservice.model.Stall;
 import com.app.marketservice.model.Zone;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -120,6 +121,18 @@ public class MarketRepository {
     public Optional<Long> stallOf(long userId) {
         return jdbc.sql("SELECT stall_id FROM stall_members WHERE user_id = ?")
                 .param(userId).query(Long.class).optional();
+    }
+
+    public List<Long> stallIds(long marketId) {
+        return jdbc.sql("SELECT id FROM stalls WHERE market_id = ? ORDER BY id")
+                .param(marketId).query(Long.class).list();
+    }
+
+    public List<String> usedImages(Collection<String> keys) {
+        return keys.stream()
+                .filter(key -> jdbc.sql("SELECT EXISTS (SELECT 1 FROM stalls WHERE right(image_url, ?) = ?)")
+                        .params(key.length() + 1, "/" + key).query(Boolean.class).single())
+                .toList();
     }
 
     private static long offset(int page) {

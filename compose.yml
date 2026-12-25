@@ -41,6 +41,8 @@ services:
     environment:
       AUTH_URL: http://auth-service:8081
       MARKET_URL: http://market-service:8082
+      CATALOG_URL: http://catalog-service:8083
+      MEDIA_URL: http://media-service:8087
       REDIS_URL: redis://redis:6379
       GATEWAY_SECRET: local-only-gateway
     ports: ["127.0.0.1:8080:8080"]
@@ -95,6 +97,13 @@ services:
       DB_URL: jdbc:postgresql://postgres:5432/catalog
       DB_USERNAME: catalog_app
       DB_PASSWORD: local-only-password
+      MONGO_URL: mongodb://mongo:27017/catalog
+      REDIS_URL: redis://redis:6379
+      AUTH_URL: http://auth-service:8081
+      JWT_ISSUER: app-mercado
+      JWT_AUDIENCE: app-mercado-web
+      SERVICE_CLIENT_SECRET: local-only-service
+      MARKET_URL: http://market-service:8082
     depends_on:
       postgres:
         condition: service_healthy
@@ -140,6 +149,19 @@ services:
       DB_URL: jdbc:postgresql://postgres:5432/media
       DB_USERNAME: media_app
       DB_PASSWORD: local-only-password
+      REDIS_URL: redis://redis:6379
+      AUTH_URL: http://auth-service:8081
+      JWT_ISSUER: app-mercado
+      JWT_AUDIENCE: app-mercado-web
+      SERVICE_CLIENT_SECRET: local-only-service
+      MARKET_URL: http://market-service:8082
+      CATALOG_URL: http://catalog-service:8083
+      S3_BUCKET: app-mercado-local
+      S3_ENDPOINT: http://s3:9090
+      MEDIA_BASE_URL: http://localhost:9090/app-mercado-local
+      AWS_REGION: us-east-1
+      AWS_ACCESS_KEY_ID: local-only
+      AWS_SECRET_ACCESS_KEY: local-only
     depends_on:
       postgres:
         condition: service_healthy

@@ -181,6 +181,23 @@ class MarketFlowTest {
         assertThat(send(request).body()).isEqualTo("{\"stallId\":" + id + "}");
     }
 
+    @Test
+    void answersOtherServicesAboutStallsAndImages() throws Exception {
+        var market = createMarket();
+        var id = createStall(market, "1");
+        jdbc.sql("UPDATE stalls SET image_url = 'http://cdn.test/images/a.webp'").update();
+        var stalls = HttpRequest.newBuilder(uri("/internal/markets/" + market + "/stalls"))
+                .header("X-Service-Secret", "service-test").build();
+        assertThat(send(stalls).body()).isEqualTo("[" + id + "]");
+        var images = HttpRequest.newBuilder(uri("/internal/images/used"))
+                .header("Content-Type", "application/json")
+                .header("X-Service-Secret", "service-test")
+                .POST(HttpRequest.BodyPublishers.ofString("[\"images/a.webp\",\"images/b.webp\"]"))
+                .build();
+        assertThat(send(images).body()).isEqualTo("[\"images/a.webp\"]");
+        assertThat(send("POST", "/internal/images/used", "[]", admin()).statusCode()).isEqualTo(403);
+    }
+
     private long createMarket() throws Exception {
         var zone = send("POST", "/api/v1/zones", "{\"name\":\"Centro\",\"deliveryFee\":25}", admin());
         assertThat(zone.statusCode()).isEqualTo(201);

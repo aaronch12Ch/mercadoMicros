@@ -16,6 +16,15 @@ spring:
               uri: ${AUTH_URL:http://localhost:8081}
               predicates:
                 - Path=/api/v1/auth/**,/api/v1/users,/api/v1/users/**
+            # Antes que market: sus rutas cuelgan de las mismas direcciones.
+            - id: catalog
+              uri: ${CATALOG_URL:http://localhost:8083}
+              predicates:
+                - Path=/api/v1/categories,/api/v1/categories/**,/api/v1/products,/api/v1/products/**,/api/v1/stalls/*/products,/api/v1/stalls/*/products/*,/api/v1/stalls/*/price-history,/api/v1/markets/*/products
+            - id: media
+              uri: ${MEDIA_URL:http://localhost:8087}
+              predicates:
+                - Path=/api/v1/media/**
             - id: market
               uri: ${MARKET_URL:http://localhost:8082}
               predicates:

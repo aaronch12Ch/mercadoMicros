@@ -1,6 +1,7 @@
 package com.app.marketservice.controller;
 
 import com.app.marketservice.repository.MarketRepository;
+import java.util.List;
 import java.util.Map;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -16,6 +17,12 @@ public class InternalController {
 
     InternalController(MarketRepository markets) {
         this.markets = markets;
+    }
+
+    @GetMapping("/internal/markets/{marketId}/stalls")
+    @PreAuthorize("hasRole('SERVICE')")
+    List<Long> stalls(@PathVariable long marketId) {
+        return markets.stallIds(marketId);
     }
 
     @GetMapping("/internal/members/{userId}")

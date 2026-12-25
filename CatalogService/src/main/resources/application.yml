@@ -2,6 +2,13 @@ server:
   port: ${PORT:8083}
 
 spring:
+  data:
+    redis:
+      url: ${REDIS_URL:redis://localhost:6379}
+      timeout: 2s
+      connect-timeout: 2s
+  mongodb:
+    uri: ${MONGO_URL:}
   application:
     name: catalog-service
   datasource:
@@ -12,6 +19,11 @@ spring:
       maximum-pool-size: 5
 
 management:
+  health:
+    redis:
+      enabled: false
+    mongodb:
+      enabled: false
   endpoints:
     web:
       exposure:
@@ -20,3 +32,11 @@ management:
     health:
       probes:
         enabled: true
+
+app:
+  auth-url: ${AUTH_URL:}
+  issuer: ${JWT_ISSUER:}
+  audience: ${JWT_AUDIENCE:}
+  service-secret: ${SERVICE_CLIENT_SECRET:}
+  market-url: ${MARKET_URL:}
+  history-delay: ${HISTORY_DELAY:PT5S}

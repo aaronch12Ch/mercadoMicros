@@ -21,6 +21,10 @@ services:
         sync: false
       - key: MARKET_URL
         sync: false
+      - key: CATALOG_URL
+        sync: false
+      - key: MEDIA_URL
+        sync: false
   - type: web
     name: mercado-auth-service
     runtime: docker
@@ -98,6 +102,18 @@ services:
         sync: false
       - key: MONGO_URL
         sync: false
+      - key: REDIS_URL
+        sync: false
+      - key: AUTH_URL
+        sync: false
+      - key: JWT_ISSUER
+        sync: false
+      - key: JWT_AUDIENCE
+        sync: false
+      - key: SERVICE_CLIENT_SECRET
+        sync: false
+      - key: MARKET_URL
+        sync: false
   - type: web
     name: mercado-order-service
     runtime: docker
@@ -161,6 +177,22 @@ services:
       - key: AWS_ACCESS_KEY_ID
         sync: false
       - key: AWS_SECRET_ACCESS_KEY
+        sync: false
+      - key: REDIS_URL
+        sync: false
+      - key: AUTH_URL
+        sync: false
+      - key: JWT_ISSUER
+        sync: false
+      - key: JWT_AUDIENCE
+        sync: false
+      - key: SERVICE_CLIENT_SECRET
+        sync: false
+      - key: MARKET_URL
+        sync: false
+      - key: CATALOG_URL
+        sync: false
+      - key: MEDIA_BASE_URL
         sync: false
   - type: web
     name: mercado-audit-service

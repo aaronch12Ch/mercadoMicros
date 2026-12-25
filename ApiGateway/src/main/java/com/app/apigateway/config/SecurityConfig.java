@@ -42,7 +42,8 @@ public class SecurityConfig {
                         // Cada servicio comprueba los permisos de sus rutas.
                         .requestMatchers("/api/v1/auth/**", "/api/v1/users", "/api/v1/users/**", "/api/v1/zones",
                                 "/api/v1/zones/**", "/api/v1/markets", "/api/v1/markets/**", "/api/v1/stalls",
-                                "/api/v1/stalls/**")
+                                "/api/v1/stalls/**", "/api/v1/categories", "/api/v1/categories/**",
+                                "/api/v1/products", "/api/v1/products/**", "/api/v1/media/**")
                         .permitAll()
                         .anyRequest().denyAll())
                 .exceptionHandling(errors -> errors

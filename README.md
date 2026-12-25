@@ -1,6 +1,6 @@
 # appMercado: backend
 
-Diez microservicios con Spring Boot 4.2 y Java 25. **Fases 1 y 2:** estructura, tablas, entorno local, registro, acceso en dos pasos, sesiones, contraseñas, invitaciones y usuarios. **Fase 3:** zonas, mercados, locales y trabajadores. Los demás servicios solo responden `/actuator/health`.
+Diez microservicios con Spring Boot 4.2 y Java 25. **Fases 1 y 2:** estructura, tablas, entorno local, registro, acceso en dos pasos, sesiones, contraseñas, invitaciones y usuarios. **Fase 3:** zonas, mercados, locales y trabajadores. **Fase 4:** productos, precios por calidad, historial e imágenes. Los demás servicios solo responden `/actuator/health`.
 
 ## En tu PC
 
@@ -69,6 +69,18 @@ Pega su contenido en Render y borra el archivo. `GATEWAY_SECRET` es el mismo en 
 | `PUT stalls/{id}/open` | Administrador, o el trabajador de ese local |
 
 Para editar un local se envía la `version` que se leyó; si alguien guardó antes, responde `409`.
+
+## Productos, precios e imágenes
+
+| Ruta (`/api/v1/...`) | Quién |
+|---|---|
+| `GET categories`, `products`, `stalls/{id}/products`, `markets/{id}/products` | Cualquiera |
+| `POST`, `PUT`, `DELETE` de `categories` y `products` | Administrador |
+| `POST`, `PUT`, `DELETE stalls/{id}/products` | Administrador, o el trabajador de ese local |
+| `GET stalls/{id}/price-history` | Administrador, o el trabajador de ese local |
+| `POST media/images` (campo `file`) | Administrador y trabajador |
+
+El historial se escribe en MongoDB unos segundos después del cambio; si Mongo está caído, espera en PostgreSQL. Las imágenes que nada usa durante 24 horas se borran; antes se pregunta a catálogo y mercados, y si alguno no responde no se borra nada.
 
 ## Bases de datos en Neon
 
