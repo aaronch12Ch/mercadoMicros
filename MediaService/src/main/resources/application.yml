@@ -1,0 +1,47 @@
+server:
+  port: ${PORT:8087}
+
+spring:
+  data:
+    redis:
+      url: ${REDIS_URL:redis://localhost:6379}
+      timeout: 2s
+      connect-timeout: 2s
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB
+  application:
+    name: media-service
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+    hikari:
+      maximum-pool-size: 5
+
+management:
+  health:
+    redis:
+      enabled: false
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+app:
+  auth-url: ${AUTH_URL:}
+  issuer: ${JWT_ISSUER:}
+  audience: ${JWT_AUDIENCE:}
+  service-secret: ${SERVICE_CLIENT_SECRET:}
+  catalog-url: ${CATALOG_URL:}
+  market-url: ${MARKET_URL:}
+  media-base-url: ${MEDIA_BASE_URL:}
+  bucket: ${S3_BUCKET:}
+  region: ${AWS_REGION:}
+  s3-endpoint: ${S3_ENDPOINT:}
+  cleanup-delay: ${CLEANUP_DELAY:PT1H}

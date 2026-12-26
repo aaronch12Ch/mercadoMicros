@@ -1,0 +1,30 @@
+server:
+  port: ${PORT:8089}
+
+spring:
+  mail:
+    host: ${SMTP_HOST:localhost}
+    port: ${SMTP_PORT:1025}
+  application:
+    name: notification-service
+
+management:
+  health:
+    mail:
+      enabled: false
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+app:
+  service-secret: ${SERVICE_CLIENT_SECRET:}
+  mail-mode: ${MAIL_MODE:gmail}
+  mail-from: ${MAIL_FROM:}
+  gmail-client-id: ${GMAIL_CLIENT_ID:}
+  gmail-client-secret: ${GMAIL_CLIENT_SECRET:}
+  gmail-refresh-token: ${GMAIL_REFRESH_TOKEN:}

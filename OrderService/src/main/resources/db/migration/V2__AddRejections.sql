@@ -1,0 +1,2 @@
+ALTER TABLE orders ADD COLUMN decision_pending BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE stall_orders ADD COLUMN reject_reason VARCHAR(255);

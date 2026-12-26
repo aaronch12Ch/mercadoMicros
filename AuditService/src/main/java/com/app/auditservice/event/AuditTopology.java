@@ -1,0 +1,35 @@
+package com.app.auditservice.event;
+
+import org.springframework.amqp.core.Binding;
+import org.springframework.amqp.core.BindingBuilder;
+import org.springframework.amqp.core.Queue;
+import org.springframework.amqp.core.QueueBuilder;
+import org.springframework.amqp.core.TopicExchange;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+
+@Configuration
+public class AuditTopology {
+
+    public static final String exchange = "audit.events";
+
+    @Bean
+    TopicExchange auditExchange() {
+        return new TopicExchange(exchange);
+    }
+
+    @Bean
+    Queue auditQueue() {
+        return QueueBuilder.durable("audit.entries").deadLetterExchange("").deadLetterRoutingKey("audit.entries.dead").build();
+    }
+
+    @Bean
+    Queue auditDeadQueue() {
+        return QueueBuilder.durable("audit.entries.dead").build();
+    }
+
+    @Bean
+    Binding auditBinding() {
+        return BindingBuilder.bind(auditQueue()).to(auditExchange()).with("audit.#");
+    }
+}

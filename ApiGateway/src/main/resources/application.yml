@@ -1,0 +1,70 @@
+server:
+  port: ${PORT:8080}
+
+spring:
+  data:
+    redis:
+      url: ${REDIS_URL:redis://localhost:6379}
+      timeout: 1s
+      connect-timeout: 1s
+  cloud:
+    gateway:
+      server:
+        webmvc:
+          routes:
+            - id: auth
+              uri: ${AUTH_URL:http://localhost:8081}
+              predicates:
+                - Path=/api/v1/auth/**,/api/v1/users,/api/v1/users/**
+            # Antes que market: sus rutas cuelgan de las mismas direcciones.
+            - id: catalog
+              uri: ${CATALOG_URL:http://localhost:8083}
+              predicates:
+                - Path=/api/v1/categories,/api/v1/categories/**,/api/v1/products,/api/v1/products/**,/api/v1/stalls/*/products,/api/v1/stalls/*/products/*,/api/v1/stalls/*/price-history,/api/v1/markets/*/products
+            - id: media
+              uri: ${MEDIA_URL:http://localhost:8087}
+              predicates:
+                - Path=/api/v1/media/**
+            - id: rewards
+              uri: ${REWARD_URL:http://localhost:8086}
+              predicates:
+                - Path=/api/v1/rewards/**,/api/v1/stalls/*/reward-program,/api/v1/stalls/*/rewards,/api/v1/stalls/*/rewards/*
+            - id: audit
+              uri: ${AUDIT_URL:http://localhost:8088}
+              predicates:
+                - Path=/api/v1/audit
+            - id: deliveries
+              uri: ${DELIVERY_URL:http://localhost:8085}
+              predicates:
+                - Path=/api/v1/deliveries/**
+            - id: orders
+              uri: ${ORDER_URL:http://localhost:8084}
+              predicates:
+                - Path=/api/v1/orders,/api/v1/orders/**,/api/v1/stall-orders,/api/v1/stall-orders/**
+            - id: market
+              uri: ${MARKET_URL:http://localhost:8082}
+              predicates:
+                - Path=/api/v1/zones,/api/v1/zones/**,/api/v1/markets,/api/v1/markets/**,/api/v1/stalls,/api/v1/stalls/**
+  application:
+    name: api-gateway
+
+management:
+  health:
+    redis:
+      enabled: false
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+app:
+  cors-origins: ${CORS_ORIGINS:http://localhost:4200}
+  requests-per-minute: ${REQUESTS_PER_MINUTE:120}
+  gateway-secret: ${GATEWAY_SECRET:}
+  trusted-proxy: ${TRUSTED_PROXY:false}
+  client-ip-header: ${CLIENT_IP_HEADER:}
+  web-secret: ${WEB_SECRET:}

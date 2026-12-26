@@ -1,0 +1,306 @@
+# Blueprint de Render. Los valores con sync: false se escriben en el panel de Render.
+services:
+  - type: web
+    name: mercado-api-gateway
+    runtime: docker
+    plan: free
+    dockerfilePath: ./ApiGateway/Dockerfile
+    dockerContext: .
+    healthCheckPath: /actuator/health
+    autoDeployTrigger: "off"
+    envVars:
+      - key: AUTH_URL
+        sync: false
+      - key: REDIS_URL
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
+      - key: GATEWAY_SECRET
+        sync: false
+      - key: TRUSTED_PROXY
+        sync: false
+      - key: CLIENT_IP_HEADER
+        sync: false
+      - key: WEB_SECRET
+        sync: false
+      - key: MARKET_URL
+        sync: false
+      - key: CATALOG_URL
+        sync: false
+      - key: MEDIA_URL
+        sync: false
+      - key: ORDER_URL
+        sync: false
+      - key: DELIVERY_URL
+        sync: false
+      - key: REWARD_URL
+        sync: false
+      - key: AUDIT_URL
+        sync: false
+  - type: web
+    name: mercado-auth-service
+    runtime: docker
+    plan: free
+    dockerfilePath: ./AuthService/Dockerfile
+    dockerContext: .
+    healthCheckPath: /actuator/health
+    autoDeployTrigger: "off"
+    envVars:
+      - key: DB_URL
+        sync: false
+      - key: DB_USERNAME
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: REDIS_URL
+        sync: false
+      - key: JWT_PRIVATE_KEY
+        sync: false
+      - key: JWT_ISSUER
+        sync: false
+      - key: JWT_AUDIENCE
+        sync: false
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_INITIAL_PASSWORD
+        sync: false
+      - key: WEB_URL
+        sync: false
+      - key: NOTIFICATION_URL
+        sync: false
+      - key: SERVICE_CLIENT_SECRET
+        sync: false
+      - key: GATEWAY_SECRET
+        sync: false
+      - key: RABBITMQ_URL
+        sync: false
+  - type: web
+    name: mercado-market-service
+    runtime: docker
+    plan: free
+    dockerfilePath: ./MarketService/Dockerfile
+    dockerContext: .
+    healthCheckPath: /actuator/health
+    autoDeployTrigger: "off"
+    envVars:
+      - key: DB_URL
+        sync: false
+      - key: DB_USERNAME
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: REDIS_URL
+        sync: false
+      - key: AUTH_URL
+        sync: false
+      - key: JWT_ISSUER
+        sync: false
+      - key: JWT_AUDIENCE
+        sync: false
+      - key: SERVICE_CLIENT_SECRET
+        sync: false
+      - key: RABBITMQ_URL
+        sync: false
+  - type: web
+    name: mercado-catalog-service
+    runtime: docker
+    plan: free
+    dockerfilePath: ./CatalogService/Dockerfile
+    dockerContext: .
+    healthCheckPath: /actuator/health
+    autoDeployTrigger: "off"
+    envVars:
+      - key: DB_URL
+        sync: false
+      - key: DB_USERNAME
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: MONGO_URL
+        sync: false
+      - key: REDIS_URL
+        sync: false
+      - key: AUTH_URL
+        sync: false
+      - key: JWT_ISSUER
+        sync: false
+      - key: JWT_AUDIENCE
+        sync: false
+      - key: SERVICE_CLIENT_SECRET
+        sync: false
+      - key: MARKET_URL
+        sync: false
+      - key: RABBITMQ_URL
+        sync: false
+  - type: web
+    name: mercado-order-service
+    runtime: docker
+    plan: free
+    dockerfilePath: ./OrderService/Dockerfile
+    dockerContext: .
+    healthCheckPath: /actuator/health
+    autoDeployTrigger: "off"
+    envVars:
+      - key: DB_URL
+        sync: false
+      - key: DB_USERNAME
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: REDIS_URL
+        sync: false
+      - key: AUTH_URL
+        sync: false
+      - key: JWT_ISSUER
+        sync: false
+      - key: JWT_AUDIENCE
+        sync: false
+      - key: SERVICE_CLIENT_SECRET
+        sync: false
+      - key: MARKET_URL
+        sync: false
+      - key: CATALOG_URL
+        sync: false
+      - key: REWARD_URL
+        sync: false
+      - key: RABBITMQ_URL
+        sync: false
+  - type: web
+    name: mercado-delivery-service
+    runtime: docker
+    plan: free
+    dockerfilePath: ./DeliveryService/Dockerfile
+    dockerContext: .
+    healthCheckPath: /actuator/health
+    autoDeployTrigger: "off"
+    envVars:
+      - key: MONGO_URL
+        sync: false
+      - key: REDIS_URL
+        sync: false
+      - key: AUTH_URL
+        sync: false
+      - key: JWT_ISSUER
+        sync: false
+      - key: JWT_AUDIENCE
+        sync: false
+      - key: SERVICE_CLIENT_SECRET
+        sync: false
+      - key: ORDER_URL
+        sync: false
+      - key: MARKET_URL
+        sync: false
+  - type: web
+    name: mercado-reward-service
+    runtime: docker
+    plan: free
+    dockerfilePath: ./RewardService/Dockerfile
+    dockerContext: .
+    healthCheckPath: /actuator/health
+    autoDeployTrigger: "off"
+    envVars:
+      - key: DB_URL
+        sync: false
+      - key: DB_USERNAME
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: REDIS_URL
+        sync: false
+      - key: AUTH_URL
+        sync: false
+      - key: JWT_ISSUER
+        sync: false
+      - key: JWT_AUDIENCE
+        sync: false
+      - key: SERVICE_CLIENT_SECRET
+        sync: false
+      - key: MARKET_URL
+        sync: false
+      - key: RABBITMQ_URL
+        sync: false
+  - type: web
+    name: mercado-media-service
+    runtime: docker
+    plan: free
+    dockerfilePath: ./MediaService/Dockerfile
+    dockerContext: .
+    healthCheckPath: /actuator/health
+    autoDeployTrigger: "off"
+    envVars:
+      - key: DB_URL
+        sync: false
+      - key: DB_USERNAME
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: AWS_REGION
+        sync: false
+      - key: S3_BUCKET
+        sync: false
+      - key: AWS_ACCESS_KEY_ID
+        sync: false
+      - key: AWS_SECRET_ACCESS_KEY
+        sync: false
+      - key: REDIS_URL
+        sync: false
+      - key: AUTH_URL
+        sync: false
+      - key: JWT_ISSUER
+        sync: false
+      - key: JWT_AUDIENCE
+        sync: false
+      - key: SERVICE_CLIENT_SECRET
+        sync: false
+      - key: MARKET_URL
+        sync: false
+      - key: CATALOG_URL
+        sync: false
+      - key: MEDIA_BASE_URL
+        sync: false
+  - type: web
+    name: mercado-audit-service
+    runtime: docker
+    plan: free
+    dockerfilePath: ./AuditService/Dockerfile
+    dockerContext: .
+    healthCheckPath: /actuator/health
+    autoDeployTrigger: "off"
+    envVars:
+      - key: DB_URL
+        sync: false
+      - key: DB_USERNAME
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: REDIS_URL
+        sync: false
+      - key: AUTH_URL
+        sync: false
+      - key: JWT_ISSUER
+        sync: false
+      - key: JWT_AUDIENCE
+        sync: false
+      - key: SERVICE_CLIENT_SECRET
+        sync: false
+      - key: RABBITMQ_URL
+        sync: false
+  - type: web
+    name: mercado-notification-service
+    runtime: docker
+    plan: free
+    dockerfilePath: ./NotificationService/Dockerfile
+    dockerContext: .
+    healthCheckPath: /actuator/health
+    autoDeployTrigger: "off"
+    envVars:
+      - key: SERVICE_CLIENT_SECRET
+        sync: false
+      - key: MAIL_FROM
+        sync: false
+      - key: GMAIL_CLIENT_ID
+        sync: false
+      - key: GMAIL_CLIENT_SECRET
+        sync: false
+      - key: GMAIL_REFRESH_TOKEN
+        sync: false

@@ -1,0 +1,2 @@
+# Las pruebas no deben hablar con el RabbitMQ de desarrollo: sus eventos cambiarían los datos locales.
+RABBITMQ_URL: amqp://localhost:1
