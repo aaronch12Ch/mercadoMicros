@@ -1,5 +1,6 @@
 package com.app.apigateway.config;
 
+import com.app.apigateway.security.ClientAddress;
 import com.app.apigateway.security.RateLimitFilter;
 import com.app.apigateway.security.RequestCounter;
 import java.util.Arrays;
@@ -27,7 +28,9 @@ public class SecurityConfig {
     SecurityFilterChain securityFilterChain(HttpSecurity http, RequestCounter counter,
             @Value("${app.requests-per-minute}") int limit,
             @Value("${app.gateway-secret}") String secret,
-            @Value("${app.trusted-proxy}") boolean trustedProxy) throws Exception {
+            @Value("${app.trusted-proxy}") boolean trustedProxy,
+            @Value("${app.client-ip-header}") String clientIpHeader,
+            @Value("${app.web-secret}") String webSecret) throws Exception {
         if (secret.isBlank()) {
             throw new IllegalStateException("Falta la variable GATEWAY_SECRET");
         }
@@ -36,7 +39,8 @@ public class SecurityConfig {
                 .csrf(csrf -> csrf.disable()) // nosemgrep
                 .cors(Customizer.withDefaults())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .addFilterAfter(new RateLimitFilter(counter, limit, secret, trustedProxy), HeaderWriterFilter.class)
+                .addFilterAfter(new RateLimitFilter(counter, limit, secret,
+                        new ClientAddress(trustedProxy, clientIpHeader, webSecret)), HeaderWriterFilter.class)
                 .authorizeHttpRequests(requests -> requests
                         .requestMatchers("/actuator/health", "/actuator/health/**", "/error").permitAll()
                         // Cada servicio comprueba los permisos de sus rutas.

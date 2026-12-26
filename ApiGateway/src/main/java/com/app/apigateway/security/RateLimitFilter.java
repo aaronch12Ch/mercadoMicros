@@ -20,13 +20,13 @@ public class RateLimitFilter extends OncePerRequestFilter {
     private final RequestCounter counter;
     private final int limit;
     private final String secret;
-    private final boolean trustedProxy;
+    private final ClientAddress addresses;
 
-    public RateLimitFilter(RequestCounter counter, int limit, String secret, boolean trustedProxy) {
+    public RateLimitFilter(RequestCounter counter, int limit, String secret, ClientAddress addresses) {
         this.counter = counter;
         this.limit = limit;
         this.secret = secret;
-        this.trustedProxy = trustedProxy;
+        this.addresses = addresses;
     }
 
     @Override
@@ -47,7 +47,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
             response.setStatus(411);
             return;
         }
-        var address = address(request);
+        var address = addresses.of(request);
         try {
             if (counter.count(address) > limit) {
                 response.setStatus(429);
@@ -59,15 +59,5 @@ public class RateLimitFilter extends OncePerRequestFilter {
             log.error("event=rate_limit_unavailable");
         }
         chain.doFilter(new TrustedHeadersRequest(request, address, secret, UUID.randomUUID().toString()), response);
-    }
-
-    // Detrás de un proxy propio, la última dirección de la lista es la que él vio.
-    private String address(HttpServletRequest request) {
-        var forwarded = request.getHeader("X-Forwarded-For");
-        if (trustedProxy && forwarded != null) {
-            var list = forwarded.split(",");
-            return list[list.length - 1].strip();
-        }
-        return request.getRemoteAddr();
     }
 }

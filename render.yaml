@@ -19,6 +19,10 @@ services:
         sync: false
       - key: TRUSTED_PROXY
         sync: false
+      - key: CLIENT_IP_HEADER
+        sync: false
+      - key: WEB_SECRET
+        sync: false
       - key: MARKET_URL
         sync: false
       - key: CATALOG_URL

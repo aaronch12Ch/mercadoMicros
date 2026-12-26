@@ -66,3 +66,5 @@ app:
   requests-per-minute: ${REQUESTS_PER_MINUTE:120}
   gateway-secret: ${GATEWAY_SECRET:}
   trusted-proxy: ${TRUSTED_PROXY:false}
+  client-ip-header: ${CLIENT_IP_HEADER:}
+  web-secret: ${WEB_SECRET:}

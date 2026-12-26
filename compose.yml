@@ -49,6 +49,7 @@ services:
       REWARD_URL: http://reward-service:8086
       REDIS_URL: redis://redis:6379
       GATEWAY_SECRET: local-only-gateway
+      WEB_SECRET: local-only-web
     ports: ["127.0.0.1:8080:8080"]
 
   auth-service:

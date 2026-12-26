@@ -56,7 +56,9 @@ En producción, `AuthService` necesita `JWT_PRIVATE_KEY` (solo en local se gener
 openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out clave.pem
 ```
 
-Pega su contenido en Render y borra el archivo. `GATEWAY_SECRET` es el mismo en ApiGateway y AuthService, y `SERVICE_CLIENT_SECRET` en AuthService y NotificationService. En Render, `TRUSTED_PROXY=true`.
+Pega su contenido en Render y borra el archivo. `GATEWAY_SECRET` es el mismo en ApiGateway y AuthService, y `SERVICE_CLIENT_SECRET` en AuthService y NotificationService. En Render, `TRUSTED_PROXY=true`. La publicación paso a paso está en `Despliegue.md`.
+
+ApiGateway admite 120 peticiones por minuto por visitante. El servidor de la web pide en nombre de muchos: demuestra quién es con `WEB_SECRET` y dice de qué visitante es cada petición.
 
 ## Zonas, mercados y locales
 
