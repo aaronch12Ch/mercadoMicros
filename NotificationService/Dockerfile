@@ -7,7 +7,8 @@ COPY NotificationService/src src
 RUN mvn -B -ntp package -DskipTests
 
 FROM eclipse-temurin:25-jre
-RUN apt-get update && apt-get upgrade -y && rm -rf /var/lib/apt/lists/* \
+# pebble viene en la imagen base, no se usa y arrastra fallos de la biblioteca de Go.
+RUN apt-get update && apt-get upgrade -y && rm -rf /var/lib/apt/lists/* /usr/bin/pebble \
     && useradd --system --uid 10001 app
 WORKDIR /app
 COPY --from=build /workspace/NotificationService/target/app.jar app.jar
