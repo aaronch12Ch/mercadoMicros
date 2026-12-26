@@ -377,6 +377,10 @@ class AuthFlowTest {
         assertThat(send("GET", path, null, adminToken()).statusCode()).isEqualTo(403);
         var request = HttpRequest.newBuilder(uri(path)).header("X-Service-Secret", "service-test").build();
         assertThat(send(request).body()).isEqualTo("{\"roles\":[\"ADMIN\"]}");
+        // La auditoría pide aquí el nombre de quien hizo cada cambio.
+        var author = HttpRequest.newBuilder(uri(path + "/author")).header("X-Service-Secret", "service-test").build();
+        assertThat(send(author).body()).contains("\"email\":\"admin@example.test\"");
+        assertThat(send("GET", path + "/author", null, adminToken()).statusCode()).isEqualTo(403);
     }
 
     private String adminToken() throws Exception {

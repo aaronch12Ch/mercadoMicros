@@ -40,7 +40,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/v1/auth/session/renew", "/api/v1/auth/logout", "/api/v1/auth/password")
                         .authenticated()
                         .requestMatchers("/api/v1/users", "/api/v1/users/**").hasRole("ADMIN")
-                        .requestMatchers("/internal/users/*").hasRole("SERVICE")
+                        .requestMatchers("/internal/users/*", "/internal/users/*/author").hasRole("SERVICE")
                         .anyRequest().denyAll())
                 .exceptionHandling(errors -> errors
                         .authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
