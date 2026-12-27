@@ -32,9 +32,18 @@ public class MailController {
             sender.send(request.to(), message.subject(), message.html());
         } catch (RuntimeException failure) {
             // Sin el mensaje de la excepción: puede traer el correo o el código.
-            log.error("event=mail_failed kind={} error={}", request.kind(), failure.getClass().getName());
+            log.error("event=mail_failed kind={} error={} cause={}", request.kind(),
+                    failure.getClass().getName(), rootCause(failure).getClass().getName());
             return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).build();
         }
         return ResponseEntity.noContent().build();
+    }
+
+    private static Throwable rootCause(Throwable failure) {
+        var cause = failure;
+        while (cause.getCause() != null) {
+            cause = cause.getCause();
+        }
+        return cause;
     }
 }
