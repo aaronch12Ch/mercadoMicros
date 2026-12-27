@@ -3,6 +3,7 @@ services:
   - type: web
     name: mercado-api-gateway
     runtime: docker
+    region: ohio
     plan: free
     dockerfilePath: ./ApiGateway/Dockerfile
     dockerContext: .
@@ -40,6 +41,7 @@ services:
   - type: web
     name: mercado-auth-service
     runtime: docker
+    region: ohio
     plan: free
     dockerfilePath: ./AuthService/Dockerfile
     dockerContext: .
@@ -77,6 +79,7 @@ services:
   - type: web
     name: mercado-market-service
     runtime: docker
+    region: ohio
     plan: free
     dockerfilePath: ./MarketService/Dockerfile
     dockerContext: .
@@ -104,6 +107,7 @@ services:
   - type: web
     name: mercado-catalog-service
     runtime: docker
+    region: ohio
     plan: free
     dockerfilePath: ./CatalogService/Dockerfile
     dockerContext: .
@@ -135,6 +139,7 @@ services:
   - type: web
     name: mercado-order-service
     runtime: docker
+    region: ohio
     plan: free
     dockerfilePath: ./OrderService/Dockerfile
     dockerContext: .
@@ -168,6 +173,7 @@ services:
   - type: web
     name: mercado-delivery-service
     runtime: docker
+    region: ohio
     plan: free
     dockerfilePath: ./DeliveryService/Dockerfile
     dockerContext: .
@@ -193,6 +199,7 @@ services:
   - type: web
     name: mercado-reward-service
     runtime: docker
+    region: ohio
     plan: free
     dockerfilePath: ./RewardService/Dockerfile
     dockerContext: .
@@ -222,6 +229,7 @@ services:
   - type: web
     name: mercado-media-service
     runtime: docker
+    region: ohio
     plan: free
     dockerfilePath: ./MediaService/Dockerfile
     dockerContext: .
@@ -261,6 +269,7 @@ services:
   - type: web
     name: mercado-audit-service
     runtime: docker
+    region: ohio
     plan: free
     dockerfilePath: ./AuditService/Dockerfile
     dockerContext: .
@@ -288,6 +297,7 @@ services:
   - type: web
     name: mercado-notification-service
     runtime: docker
+    region: ohio
     plan: free
     dockerfilePath: ./NotificationService/Dockerfile
     dockerContext: .
