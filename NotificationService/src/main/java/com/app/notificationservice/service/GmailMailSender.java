@@ -34,9 +34,10 @@ public class GmailMailSender implements MailSender {
                     "Faltan GMAIL_CLIENT_ID, GMAIL_CLIENT_SECRET o GMAIL_REFRESH_TOKEN");
         }
         this.properties = properties;
+        // Holgado: con poca CPU, la primera conexión TLS tarda varios segundos.
         var factory = new JdkClientHttpRequestFactory(
-                HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build());
-        factory.setReadTimeout(Duration.ofSeconds(5));
+                HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build());
+        factory.setReadTimeout(Duration.ofSeconds(30));
         client = RestClient.builder().requestFactory(factory).build();
     }
 

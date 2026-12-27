@@ -19,7 +19,8 @@ public class HttpNotifier implements Notifier {
     HttpNotifier(AppProperties properties) {
         var factory = new JdkClientHttpRequestFactory(
                 HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build());
-        factory.setReadTimeout(Duration.ofSeconds(15));
+        // El servicio de correo puede estar dormido y tardar más de un minuto en despertar.
+        factory.setReadTimeout(Duration.ofSeconds(90));
         client = RestClient.builder().requestFactory(factory)
                 .baseUrl(properties.notificationUrl())
                 .requestInterceptor(new Breaker())
