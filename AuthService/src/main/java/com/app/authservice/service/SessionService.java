@@ -17,9 +17,9 @@ import org.springframework.stereotype.Service;
 @Service
 public class SessionService {
 
-    private static final Duration panelLifetime = Duration.ofSeconds(630);
-    private static final Duration appLifetime = Duration.ofHours(8);
-    private static final int panelRenewals = 2;
+    private static final Duration shortLifetime = Duration.ofSeconds(630);
+    private static final Duration courierLifetime = Duration.ofHours(8);
+    private static final int shortRenewals = 2;
     private static final Duration keepFor = Duration.ofHours(9);
 
     private final AccountRepository accounts;
@@ -35,7 +35,7 @@ public class SessionService {
     }
 
     Responses.Session open(Account account) {
-        int renewals = isPanel(account) ? panelRenewals : 0;
+        int renewals = keepsLongToken(account) ? 0 : shortRenewals;
         return issue(account, UUID.randomUUID().toString(), renewals);
     }
 
@@ -69,7 +69,7 @@ public class SessionService {
     }
 
     private Responses.Session issue(Account account, String sessionId, int renewals) {
-        var lifetime = isPanel(account) ? panelLifetime : appLifetime;
+        var lifetime = keepsLongToken(account) ? courierLifetime : shortLifetime;
         var expiresAt = clock.instant().plus(lifetime);
         var roles = account.roles().stream().map(Role::name).toList();
         // Los demás servicios leen esta versión para rechazar tokens anulados.
@@ -78,7 +78,10 @@ public class SessionService {
         return new Responses.Session(token, expiresAt, lifetime.toSeconds(), renewals, roles);
     }
 
-    private static boolean isPanel(Account account) {
-        return account.roles().contains(Role.ADMIN) || account.roles().contains(Role.WORKER);
+    // Al repartidor no se le puede vencer el token a media entrega: la web le aplica los mismos avisos
+    // que a los demás y los detiene mientras lleva un pedido.
+    private static boolean keepsLongToken(Account account) {
+        return account.roles().contains(Role.COURIER)
+                && !account.roles().contains(Role.ADMIN) && !account.roles().contains(Role.WORKER);
     }
 }
