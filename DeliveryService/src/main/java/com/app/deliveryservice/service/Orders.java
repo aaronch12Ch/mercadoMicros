@@ -11,7 +11,7 @@ public interface Orders {
     }
 
     record Delivery(long orderId, long marketId, String status, String address, BigDecimal deliveryFee,
-            BigDecimal total, List<Stop> stops) {
+            BigDecimal total, List<Stop> stops, Double latitude, Double longitude) {
     }
 
     record Stop(long stallId, BigDecimal amount, List<Item> items) {

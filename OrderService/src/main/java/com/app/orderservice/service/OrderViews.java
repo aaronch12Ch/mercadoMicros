@@ -22,7 +22,8 @@ public class OrderViews {
                 .toList();
         return new Responses.Order(order.id(), order.marketId(), order.status(), order.deliveryAddress(),
                 owner ? order.deliveryCode() : null, order.deliveryFee(), order.discount(), order.total(),
-                order.cancelReason(), order.decisionPending(), order.createdAt(), parts);
+                order.cancelReason(), order.decisionPending(), order.createdAt(), parts, order.deliveryLatitude(),
+                order.deliveryLongitude());
     }
 
     Responses.StallOrder forStall(Part part) {

@@ -88,7 +88,7 @@ El historial se escribe en MongoDB unos segundos después del cambio; si Mongo e
 
 | Ruta (`/api/v1/...`) | Quién | Hace |
 |---|---|---|
-| `POST orders` | Cliente | `requestId`, `marketId`, `address` e `items` (`stallProductId`, `quantity`, `expectedPrice`) |
+| `POST orders` | Cliente | `requestId`, `marketId`, `address`, `items` (`stallProductId`, `quantity`, `expectedPrice`) y, si el cliente marca el punto en el mapa, `latitude` y `longitude` |
 | `GET orders`, `orders/{id}` | Cliente (los suyos) y administrador | Consulta; el código de entrega solo lo ve el cliente |
 | `POST orders/{id}/continue` | Cliente | Sigue sin la parte rechazada |
 | `POST orders/{id}/cancel` | Cliente antes de que preparen o tras un rechazo; administrador con `reason` | Cancela |

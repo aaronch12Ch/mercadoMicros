@@ -106,7 +106,7 @@ class DeliveryFlowTest {
         assertThat(send("GET", "/available", null, token).body())
                 .contains("Mercado Centro", "\"stallCount\":1").doesNotContain("Calle 5");
         assertThat(send("POST", "/7/take", null, token).body())
-                .contains("Calle 5", "Frutas Ana", "\"amount\":64.00");
+                .contains("Calle 5", "Frutas Ana", "\"amount\":64.00", "\"latitude\":19.4", "\"longitude\":-99.1");
         assertThat(received).anyMatch(body -> body.contains("\"courierId\":40") && body.contains("\"marketIds\":[3]"));
     }
 
@@ -168,7 +168,8 @@ class DeliveryFlowTest {
                 {"id":3,"name":"Mercado Centro","address":"Av. 1",
                  "stalls":[{"id":1,"name":"Frutas Ana","number":"7"}]}""";
         var delivery = """
-                {"orderId":7,"marketId":3,"status":"READY","address":"Calle 5","deliveryFee":25.00,"total":89.00,
+                {"orderId":7,"marketId":3,"status":"READY","address":"Calle 5","latitude":19.4,"longitude":-99.1,
+                 "deliveryFee":25.00,"total":89.00,
                  "stops":[{"stallId":1,"amount":64.00,"items":[{"stallProductId":10,"productName":"Jitomate",
                  "quality":"FIRST","unit":"KILOGRAM","unitPrice":32.00,"quantity":2}]}]}""";
         try {

@@ -150,6 +150,25 @@ class OrderFlowTest {
     }
 
     @Test
+    void keepsTheDeliveryPointWhenTheClientMarksIt() throws Exception {
+        var body = order(UUID.randomUUID(), 1, line(10, "1", "32"));
+        var half = body.replace("\"items\"", "\"latitude\":19.4,\"items\"");
+        assertThat(send("POST", "/api/v1/orders", half, client()).statusCode()).isEqualTo(400);
+        var outside = body.replace("\"items\"", "\"latitude\":91,\"longitude\":0,\"items\"");
+        assertThat(send("POST", "/api/v1/orders", outside, client()).statusCode()).isEqualTo(400);
+
+        var marked = body.replace("\"items\"", "\"latitude\":19.4,\"longitude\":-99.1,\"items\"");
+        var response = send("POST", "/api/v1/orders", marked, client());
+        assertThat(response.statusCode()).isEqualTo(201);
+        assertThat(response.body()).contains("\"deliveryLatitude\":19.4", "\"deliveryLongitude\":-99.1");
+        var order = id(response.body());
+        act(firstWorker, part(order, 1), "accept");
+        act(firstWorker, part(order, 1), "ready");
+        assertThat(courier(order, "take", 40, ",\"marketIds\":[1]").body())
+                .contains("\"latitude\":19.4", "\"longitude\":-99.1");
+    }
+
+    @Test
     void rejectsCartsThatCannotBeSold() throws Exception {
         assertThat(place(UUID.randomUUID(), 1, line(10, "1", "31")).statusCode()).isEqualTo(409);
         assertThat(place(UUID.randomUUID(), 1, line(40, "1", "20")).statusCode()).isEqualTo(409);
