@@ -58,15 +58,16 @@ public class CheckoutService {
         var market = shop.market(request.marketId())
                 .orElseThrow(() -> invalid("El mercado no existe."));
         var parts = priceItems(request, market);
+        var fee = fee(request, market);
         var total = parts.values().stream().flatMap(List::stream)
                 .map(CheckoutService::subtotal)
-                .reduce(market.deliveryFee(), BigDecimal::add);
+                .reduce(fee, BigDecimal::add);
         var code = String.format(Locale.ROOT, "%04d", random.nextInt(10_000));
         var reserved = new AtomicReference<Long>();
         try {
             var id = transaction.execute(status -> {
                 long order = orders.create(request.requestId(), clientId, request.marketId(),
-                        request.address().strip(), code, market.deliveryFee(), total, request.latitude(),
+                        request.address().strip(), code, fee, total, request.latitude(),
                         request.longitude());
                 parts.forEach((stallId, items) -> {
                     long part = orders.createPart(order, stallId);
@@ -89,6 +90,17 @@ public class CheckoutService {
             }
             throw failure;
         }
+    }
+
+    private static BigDecimal fee(Requests.Order request, Shop.Market market) {
+        if (market.latitude() != null && request.latitude() == null) {
+            throw invalid("Marca tu punto en el mapa para calcular el envío.");
+        }
+        var fee = DeliveryFee.of(market, request.latitude(), request.longitude());
+        if (request.expectedDeliveryFee() != null && request.expectedDeliveryFee().compareTo(fee) != 0) {
+            throw conflict("El envío cambió a $" + fee.setScale(2, RoundingMode.HALF_UP) + ". Revisa tu carrito.");
+        }
+        return fee;
     }
 
     private void redeem(long orderId, long clientId, long rewardId, Map<Long, List<Item>> parts,

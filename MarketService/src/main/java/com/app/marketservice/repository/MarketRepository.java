@@ -1,12 +1,12 @@
 package com.app.marketservice.repository;
 
 import com.app.marketservice.dto.Requests;
+import com.app.marketservice.model.Delivery;
 import com.app.marketservice.model.Market;
 import com.app.marketservice.model.MarketSummary;
 import com.app.marketservice.model.Stall;
 import com.app.marketservice.model.StallState;
 import com.app.marketservice.model.Zone;
-import java.math.BigDecimal;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -30,13 +30,21 @@ public class MarketRepository {
     }
 
     public long createZone(Requests.Zone zone) {
-        return jdbc.sql("INSERT INTO zones (name, delivery_fee) VALUES (?, ?) RETURNING id")
-                .params(zone.name().strip(), zone.deliveryFee()).query(Long.class).single();
+        return jdbc.sql("""
+                INSERT INTO zones (name, delivery_fee, included_km, fee_per_km)
+                VALUES (?, ?, COALESCE(CAST(? AS NUMERIC), 2), COALESCE(CAST(? AS NUMERIC), 7)) RETURNING id""")
+                .params(zone.name().strip(), zone.deliveryFee(), zone.includedKm(), zone.feePerKm())
+                .query(Long.class).single();
     }
 
     public boolean updateZone(long id, Requests.Zone zone) {
-        return jdbc.sql("UPDATE zones SET name = ?, delivery_fee = ? WHERE id = ?")
-                .params(zone.name().strip(), zone.deliveryFee(), id).update() == 1;
+        return jdbc.sql("""
+                UPDATE zones SET name = ?, delivery_fee = ?,
+                    included_km = COALESCE(CAST(? AS NUMERIC), included_km),
+                    fee_per_km = COALESCE(CAST(? AS NUMERIC), fee_per_km)
+                WHERE id = ?""")
+                .params(zone.name().strip(), zone.deliveryFee(), zone.includedKm(), zone.feePerKm(), id)
+                .update() == 1;
     }
 
     public boolean deleteZone(long id) {
@@ -56,14 +64,20 @@ public class MarketRepository {
     }
 
     public long createMarket(Requests.Market market) {
-        return jdbc.sql("INSERT INTO markets (zone_id, name, address) VALUES (?, ?, ?) RETURNING id")
-                .params(market.zoneId(), market.name().strip(), market.address().strip())
+        return jdbc.sql("""
+                INSERT INTO markets (zone_id, name, address, latitude, longitude)
+                VALUES (?, ?, ?, ?, ?) RETURNING id""")
+                .params(market.zoneId(), market.name().strip(), market.address().strip(), market.latitude(),
+                        market.longitude())
                 .query(Long.class).single();
     }
 
     public boolean updateMarket(long id, Requests.Market market) {
-        return jdbc.sql("UPDATE markets SET zone_id = ?, name = ?, address = ? WHERE id = ?")
-                .params(market.zoneId(), market.name().strip(), market.address().strip(), id).update() == 1;
+        return jdbc.sql("""
+                UPDATE markets SET zone_id = ?, name = ?, address = ?, latitude = ?, longitude = ? WHERE id = ?""")
+                .params(market.zoneId(), market.name().strip(), market.address().strip(), market.latitude(),
+                        market.longitude(), id)
+                .update() == 1;
     }
 
     public boolean deleteMarket(long id) {
@@ -131,9 +145,11 @@ public class MarketRepository {
                 .param(marketId).query(Long.class).list();
     }
 
-    public Optional<BigDecimal> deliveryFee(long marketId) {
-        return jdbc.sql("SELECT z.delivery_fee FROM markets m JOIN zones z ON z.id = m.zone_id WHERE m.id = ?")
-                .param(marketId).query(BigDecimal.class).optional();
+    public Optional<Delivery> delivery(long marketId) {
+        return jdbc.sql("""
+                SELECT z.delivery_fee, z.included_km, z.fee_per_km, m.latitude, m.longitude
+                FROM markets m JOIN zones z ON z.id = m.zone_id WHERE m.id = ?""")
+                .param(marketId).query(Delivery.class).optional();
     }
 
     public List<StallState> stallStates(long marketId) {

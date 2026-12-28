@@ -2,6 +2,7 @@ package com.app.marketservice.controller;
 
 import com.app.marketservice.model.MarketSummary;
 import com.app.marketservice.repository.MarketRepository;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import org.springframework.http.ResponseEntity;
@@ -29,9 +30,18 @@ public class InternalController {
     @GetMapping("/internal/markets/{marketId}/ordering")
     @PreAuthorize("hasRole('SERVICE')")
     ResponseEntity<Map<String, Object>> ordering(@PathVariable long marketId) {
-        return markets.deliveryFee(marketId)
-                .map(fee -> ResponseEntity.ok(Map.<String, Object>of(
-                        "deliveryFee", fee, "stalls", markets.stallStates(marketId))))
+        return markets.delivery(marketId)
+                .map(delivery -> {
+                    // HashMap porque un mercado puede no tener ubicación todavía.
+                    var body = new HashMap<String, Object>();
+                    body.put("deliveryFee", delivery.deliveryFee());
+                    body.put("includedKm", delivery.includedKm());
+                    body.put("feePerKm", delivery.feePerKm());
+                    body.put("latitude", delivery.latitude());
+                    body.put("longitude", delivery.longitude());
+                    body.put("stalls", markets.stallStates(marketId));
+                    return ResponseEntity.<Map<String, Object>>ok(body);
+                })
                 .orElseGet(() -> ResponseEntity.notFound().build());
     }
 
