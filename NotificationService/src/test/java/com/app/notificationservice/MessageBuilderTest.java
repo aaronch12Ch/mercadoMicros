@@ -9,9 +9,16 @@ import org.junit.jupiter.api.Test;
 class MessageBuilderTest {
 
     @Test
+    void theAccessCodeMailOffersAButton() {
+        var message = MessageBuilder.build(new MailRequest(MailRequest.Kind.ACCESS_CODE, "ana@example.test", "Ana",
+                "123456", "https://web.test/login#codigo=123456"));
+        assertThat(message.html()).contains("href=\"https://web.test/login#codigo=123456\"", "Entrar");
+    }
+
+    @Test
     void everyKindOfMailGreetsAndCarriesItsValue() {
         for (var kind : MailRequest.Kind.values()) {
-            var message = MessageBuilder.build(new MailRequest(kind, "ana@example.test", "Ana", "value-123"));
+            var message = MessageBuilder.build(new MailRequest(kind, "ana@example.test", "Ana", "value-123", null));
             assertThat(message.subject()).isNotBlank();
             assertThat(message.html()).contains("Ana", "value-123");
         }
