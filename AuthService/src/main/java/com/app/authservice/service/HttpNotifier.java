@@ -4,6 +4,7 @@ import com.app.authservice.config.AppProperties;
 import com.app.authservice.exception.ApiException;
 import java.net.http.HttpClient;
 import java.time.Duration;
+import java.util.HashMap;
 import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
@@ -15,6 +16,7 @@ import org.springframework.web.client.RestClientException;
 public class HttpNotifier implements Notifier {
 
     private final RestClient client;
+    private final String webUrl;
 
     HttpNotifier(AppProperties properties) {
         var factory = new JdkClientHttpRequestFactory(
@@ -26,14 +28,20 @@ public class HttpNotifier implements Notifier {
                 .requestInterceptor(new Breaker())
                 .defaultHeader("X-Service-Secret", properties.serviceSecret())
                 .build();
+        webUrl = properties.webUrl();
     }
 
     // Sin reintentos: repetir podría mandar dos correos.
     @Override
     public void send(Kind kind, String email, String name, String value) {
+        var mail = new HashMap<>(Map.of("kind", kind.name(), "to", email, "name", name, "value", value));
+        if (kind == Kind.ACCESS_CODE) {
+            // Después de # para que el código no quede en registros de ningún servidor.
+            mail.put("link", webUrl + "/login#codigo=" + value);
+        }
         try {
             client.post().uri("/internal/mail")
-                    .body(Map.of("kind", kind.name(), "to", email, "name", name, "value", value))
+                    .body(mail)
                     .retrieve().toBodilessEntity();
         } catch (RestClientException failure) {
             throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE,
