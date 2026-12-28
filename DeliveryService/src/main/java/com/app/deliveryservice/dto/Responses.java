@@ -13,7 +13,7 @@ public final class Responses {
     }
 
     public record Current(long orderId, String status, String marketName, String marketAddress, String address,
-            BigDecimal deliveryFee, BigDecimal total, List<Stop> stops) {
+            BigDecimal deliveryFee, BigDecimal total, List<Stop> stops, Double latitude, Double longitude) {
     }
 
     public record Stop(long stallId, String stallName, String stallNumber, BigDecimal amount, List<Item> items) {

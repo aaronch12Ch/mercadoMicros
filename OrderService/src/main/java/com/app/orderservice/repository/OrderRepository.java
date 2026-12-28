@@ -26,12 +26,12 @@ public class OrderRepository {
     }
 
     public long create(UUID requestId, long clientId, long marketId, String address, String code,
-            BigDecimal fee, BigDecimal total) {
+            BigDecimal fee, BigDecimal total, Double latitude, Double longitude) {
         return jdbc.sql("""
                 INSERT INTO orders (request_id, client_id, market_id, delivery_address, delivery_code,
-                    delivery_fee, total)
-                VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id""")
-                .params(requestId, clientId, marketId, address, code, fee, total)
+                    delivery_fee, total, delivery_latitude, delivery_longitude)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id""")
+                .params(requestId, clientId, marketId, address, code, fee, total, latitude, longitude)
                 .query(Long.class).single();
     }
 
@@ -116,6 +116,7 @@ public class OrderRepository {
                 OrderStatus.valueOf(row.getString("status")), row.getString("delivery_address"),
                 row.getString("delivery_code"), row.getBigDecimal("delivery_fee"), row.getBigDecimal("discount"),
                 row.getBigDecimal("total"), row.getString("cancel_reason"), row.getBoolean("decision_pending"),
-                row.getTimestamp("created_at").toInstant(), row.getObject("discount_stall_id", Long.class));
+                row.getTimestamp("created_at").toInstant(), row.getObject("discount_stall_id", Long.class),
+                row.getObject("delivery_latitude", Double.class), row.getObject("delivery_longitude", Double.class));
     }
 }

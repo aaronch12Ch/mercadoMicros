@@ -66,7 +66,8 @@ public class CheckoutService {
         try {
             var id = transaction.execute(status -> {
                 long order = orders.create(request.requestId(), clientId, request.marketId(),
-                        request.address().strip(), code, market.deliveryFee(), total);
+                        request.address().strip(), code, market.deliveryFee(), total, request.latitude(),
+                        request.longitude());
                 parts.forEach((stallId, items) -> {
                     long part = orders.createPart(order, stallId);
                     items.forEach(item -> orders.addItem(part, item));

@@ -1,6 +1,7 @@
 package com.app.orderservice.dto;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
@@ -23,7 +24,14 @@ public final class Requests {
             @NotBlank(message = "Escribe la dirección de entrega.") @Size(max = 520) String address,
             @NotEmpty(message = "El carrito está vacío.") @Size(max = 50, message = "Máximo 50 productos.")
             List<@Valid @NotNull Line> items,
-            Long rewardId) {
+            Long rewardId,
+            @DecimalMin("-90") @DecimalMax("90") Double latitude,
+            @DecimalMin("-180") @DecimalMax("180") Double longitude) {
+
+        @AssertTrue(message = "El punto de entrega está incompleto.")
+        public boolean isPointComplete() {
+            return (latitude == null) == (longitude == null);
+        }
     }
 
     /** expectedPrice es el que vio el cliente; el que se cobra sale del catálogo. */

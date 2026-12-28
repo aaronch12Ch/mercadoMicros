@@ -15,7 +15,8 @@ public final class Responses {
     /** deliveryCode solo lo recibe el cliente dueño del pedido. */
     public record Order(long id, long marketId, OrderStatus status, String deliveryAddress, String deliveryCode,
             BigDecimal deliveryFee, BigDecimal discount, BigDecimal total, String cancelReason,
-            boolean decisionPending, Instant createdAt, List<Part> parts) {
+            boolean decisionPending, Instant createdAt, List<Part> parts, Double deliveryLatitude,
+            Double deliveryLongitude) {
     }
 
     public record Part(long id, long stallId, PartStatus status, String rejectReason, List<Item> items) {

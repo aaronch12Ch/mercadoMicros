@@ -148,7 +148,7 @@ public class CourierService {
                 })
                 .toList();
         return new CourierViews.Delivery(order.id(), order.marketId(), order.status(), order.deliveryAddress(),
-                order.deliveryFee(), order.total(), stops);
+                order.deliveryFee(), order.total(), stops, order.deliveryLatitude(), order.deliveryLongitude());
     }
 
     // Un pedido de otro repartidor se responde como si no existiera.

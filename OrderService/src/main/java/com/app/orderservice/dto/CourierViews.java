@@ -32,7 +32,7 @@ public final class CourierViews {
     }
 
     public record Delivery(long orderId, long marketId, OrderStatus status, String address, BigDecimal deliveryFee,
-            BigDecimal total, List<Stop> stops) {
+            BigDecimal total, List<Stop> stops, Double latitude, Double longitude) {
     }
 
     /** amount es lo que el repartidor paga en ese local. */
