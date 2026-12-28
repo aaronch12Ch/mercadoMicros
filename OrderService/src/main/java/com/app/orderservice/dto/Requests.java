@@ -26,7 +26,8 @@ public final class Requests {
             List<@Valid @NotNull Line> items,
             Long rewardId,
             @DecimalMin("-90") @DecimalMax("90") Double latitude,
-            @DecimalMin("-180") @DecimalMax("180") Double longitude) {
+            @DecimalMin("-180") @DecimalMax("180") Double longitude,
+            BigDecimal expectedDeliveryFee) {
 
         @AssertTrue(message = "El punto de entrega está incompleto.")
         public boolean isPointComplete() {

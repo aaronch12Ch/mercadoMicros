@@ -14,7 +14,13 @@ public interface Shop {
     record Stall(long id, boolean open) {
     }
 
-    record Market(BigDecimal deliveryFee, List<Stall> stalls) {
+    record Market(BigDecimal deliveryFee, List<Stall> stalls, BigDecimal includedKm, BigDecimal feePerKm,
+            Double latitude, Double longitude) {
+
+        /** Un mercado sin ubicación cobra solo el envío de su zona. */
+        public Market(BigDecimal deliveryFee, List<Stall> stalls) {
+            this(deliveryFee, stalls, null, null, null, null);
+        }
     }
 
     Optional<Market> market(long marketId);
