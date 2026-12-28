@@ -134,7 +134,7 @@ class AuthFlowTest {
         assertThat(send("POST", "/api/v1/auth/activate", activation, null).statusCode()).isEqualTo(410);
 
         var session = signIn("ana@example.test", password);
-        assertThat(session).contains("\"expiresInSeconds\":28800", "\"renewalsLeft\":0", "CLIENT");
+        assertThat(session).contains("\"expiresInSeconds\":630", "\"renewalsLeft\":2", "CLIENT");
     }
 
     @Test

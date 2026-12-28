@@ -27,7 +27,7 @@ Todo entra por ApiGateway (`http://localhost:8080`). Los correos de prueba se ve
 | `login` | `email`, `password` | `challengeId`; llega un código |
 | `login/verify` | `challengeId`, `code` | `token` de la sesión |
 | `login/resend` | `challengeId` | `204` |
-| `session/renew` | sesión | `token` nuevo (solo administrador y trabajador) |
+| `session/renew` | sesión | `token` nuevo (todos menos el repartidor) |
 | `logout` | sesión | `204` |
 | `password/recover` | `email` | `202`, exista o no la cuenta |
 | `PUT password` | sesión, `currentPassword`, `newPassword` | `204` y cierra las sesiones |
@@ -48,7 +48,8 @@ Usuarios, solo para el administrador (`/api/v1/users`):
 | Rol | Sesión | Renovaciones |
 |---|---|---|
 | Administrador y trabajador | 10 min 30 s | 2 |
-| Cliente y repartidor | 8 h | 0 |
+| Cliente | 10 min 30 s | 2 |
+| Repartidor (la web aplica los periodos) | 8 h | 0 |
 
 En producción, `AuthService` necesita `JWT_PRIVATE_KEY` (solo en local se genera sola). Para crearla:
 
