@@ -8,6 +8,9 @@ public interface TemporaryStore {
 
     void put(String key, String value, Duration ttl);
 
+    /** Guarda el número salvo que ya haya uno mayor, para que una escritura atrasada no lo regrese. */
+    void raise(String key, long value, Duration ttl);
+
     Optional<String> get(String key);
 
     /** Devuelve true solo a quien realmente lo borró. */

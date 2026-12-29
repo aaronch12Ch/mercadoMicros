@@ -1,5 +1,7 @@
 package com.app.authservice.config;
 
+import com.app.authservice.security.ClientAddress;
+import com.app.authservice.security.GatewayOnlyFilter;
 import com.app.authservice.security.ServiceSecretFilter;
 import com.app.authservice.security.SessionFilter;
 import com.app.authservice.security.TokenService;
@@ -22,11 +24,12 @@ public class SecurityConfig {
 
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http, TokenService tokens, SessionService sessions,
-            AppProperties properties) throws Exception {
+            AppProperties properties, ClientAddress clientAddress) throws Exception {
         return http
                 // La API no usa cookies de sesión, así que no hay nada que un CSRF pueda aprovechar.
                 .csrf(csrf -> csrf.disable()) // nosemgrep
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .addFilterBefore(new GatewayOnlyFilter(clientAddress), UsernamePasswordAuthenticationFilter.class)
                 .addFilterBefore(new SessionFilter(tokens, sessions), UsernamePasswordAuthenticationFilter.class)
                 .addFilterBefore(new ServiceSecretFilter(properties.serviceSecret()),
                         UsernamePasswordAuthenticationFilter.class)

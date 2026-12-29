@@ -3,6 +3,7 @@ package com.app.notificationservice.controller;
 import com.app.notificationservice.dto.MailRequest;
 import com.app.notificationservice.service.MailSender;
 import com.app.notificationservice.service.MessageBuilder;
+import com.app.notificationservice.service.RejectedRecipientException;
 import jakarta.validation.Valid;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -30,6 +31,10 @@ public class MailController {
         var message = MessageBuilder.build(request);
         try {
             sender.send(request.to(), message.subject(), message.html());
+        } catch (RejectedRecipientException rejected) {
+            // Un 4xx: AuthService no lo cuenta como caída del correo y no corta los envíos de los demás.
+            log.warn("event=mail_rejected kind={}", request.kind());
+            return ResponseEntity.unprocessableEntity().build();
         } catch (RuntimeException failure) {
             // Sin el mensaje de la excepción: puede traer el correo o el código.
             log.error("event=mail_failed kind={} error={} cause={}", request.kind(),

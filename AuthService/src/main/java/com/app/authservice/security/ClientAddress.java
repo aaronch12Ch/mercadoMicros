@@ -17,12 +17,15 @@ public class ClientAddress {
 
     /** La cabecera con la IP solo se cree si la petición demuestra venir de ApiGateway. */
     public String of(HttpServletRequest request) {
-        var proof = request.getHeader("X-Gateway-Secret");
         var forwarded = request.getHeader("X-Client-Ip");
-        if (proof != null && forwarded != null
-                && MessageDigest.isEqual(secret, proof.getBytes(StandardCharsets.UTF_8))) {
+        if (forwarded != null && fromGateway(request)) {
             return forwarded;
         }
         return request.getRemoteAddr();
+    }
+
+    public boolean fromGateway(HttpServletRequest request) {
+        var proof = request.getHeader("X-Gateway-Secret");
+        return proof != null && MessageDigest.isEqual(secret, proof.getBytes(StandardCharsets.UTF_8));
     }
 }

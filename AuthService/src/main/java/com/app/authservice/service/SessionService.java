@@ -13,6 +13,8 @@ import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 @Service
 public class SessionService {
@@ -55,7 +57,19 @@ public class SessionService {
 
     /** Deja sin efecto, en todos los servicios, los tokens emitidos antes de esta versión. */
     void publishVersion(long userId, int version) {
-        store.put("account:version:" + userId, String.valueOf(version), keepFor);
+        var key = "account:version:" + userId;
+        store.raise(key, version, keepFor);
+        // Si el cambio no llega a guardarse en la base, se regresa a la versión que sí quedó.
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCompletion(int status) {
+                    if (status == STATUS_ROLLED_BACK) {
+                        store.put(key, String.valueOf(version - 1), keepFor);
+                    }
+                }
+            });
+        }
     }
 
     public boolean isActive(Jwt token) {
@@ -73,7 +87,7 @@ public class SessionService {
         var expiresAt = clock.instant().plus(lifetime);
         var roles = account.roles().stream().map(Role::name).toList();
         // Los demás servicios leen esta versión para rechazar tokens anulados.
-        store.put("account:version:" + account.id(), String.valueOf(account.accountVersion()), keepFor);
+        store.raise("account:version:" + account.id(), account.accountVersion(), keepFor);
         var token = tokens.issue(account.id(), roles, sessionId, account.accountVersion(), renewals, expiresAt);
         return new Responses.Session(token, expiresAt, lifetime.toSeconds(), renewals, roles);
     }

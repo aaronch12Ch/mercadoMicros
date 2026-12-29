@@ -17,6 +17,7 @@ import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Component;
 import org.springframework.util.LinkedMultiValueMap;
+import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
 
 /** API de Gmail: funciona donde los puertos SMTP están bloqueados. */
@@ -51,11 +52,17 @@ public class GmailMailSender implements MailSender {
         Map<?, ?> token = client.post().uri("https://oauth2.googleapis.com/token")
                 .contentType(MediaType.APPLICATION_FORM_URLENCODED)
                 .body(form).retrieve().body(Map.class);
-        client.post().uri("https://gmail.googleapis.com/gmail/v1/users/me/messages/send")
-                .headers(headers -> headers.setBearerAuth(String.valueOf(token.get("access_token"))))
-                .contentType(MediaType.APPLICATION_JSON)
-                .body(Map.of("raw", encode(to, subject, html)))
-                .retrieve().toBodilessEntity();
+        var raw = encode(to, subject, html);
+        try {
+            client.post().uri("https://gmail.googleapis.com/gmail/v1/users/me/messages/send")
+                    .headers(headers -> headers.setBearerAuth(String.valueOf(token.get("access_token"))))
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(Map.of("raw", raw))
+                    .retrieve().toBodilessEntity();
+        } catch (HttpClientErrorException.BadRequest rejected) {
+            // Al enviar, un 400 es por el mensaje (casi siempre la dirección), no porque Gmail esté fallando.
+            throw new RejectedRecipientException(rejected);
+        }
     }
 
     private String encode(String to, String subject, String html) {
@@ -63,7 +70,11 @@ public class GmailMailSender implements MailSender {
             var message = new MimeMessage(Session.getInstance(new Properties()));
             var helper = new MimeMessageHelper(message, "UTF-8");
             helper.setFrom(properties.mailFrom());
-            helper.setTo(to);
+            try {
+                helper.setTo(to);
+            } catch (MessagingException invalid) {
+                throw new RejectedRecipientException(invalid);
+            }
             helper.setSubject(subject);
             helper.setText(html, true);
             message.saveChanges();
