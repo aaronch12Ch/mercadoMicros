@@ -213,6 +213,35 @@ class MarketFlowTest {
     }
 
     @Test
+    void keepsPresentationPhotosAndProtectsThemFromCleanup() throws Exception {
+        var market = createMarket();
+        var zone = jdbc.sql("SELECT zone_id FROM markets WHERE id = ?").param(market).query(Long.class).single();
+        var photo = "\"http://cdn.test/images/c.webp\"";
+        var body = "{\"zoneId\":" + zone + ",\"name\":\"Jamaica\",\"address\":\"Calle 1\"%s}";
+        var path = "/api/v1/markets/" + market;
+
+        var tooMany = String.join(",", java.util.Collections.nCopies(6, photo));
+        assertThat(send("PUT", path, body.formatted(",\"photos\":[" + tooMany + "]"), admin()).statusCode())
+                .isEqualTo(400);
+        assertThat(send("PUT", path, body.formatted(",\"photos\":[" + photo + "]"), admin()).statusCode())
+                .isEqualTo(204);
+        // Guardar sin la lista no borra las fotos.
+        assertThat(send("PUT", path, body.formatted(""), admin()).statusCode()).isEqualTo(204);
+        assertThat(send("GET", path, null, null).body()).contains("\"photos\":[" + photo + "]");
+
+        var stall = "{\"marketId\":" + market + ",\"name\":\"Don Beto\",\"number\":\"9\","
+                + "\"imageUrl2\":\"http://cdn.test/images/d.webp\"}";
+        assertThat(send("POST", "/api/v1/stalls", stall, admin()).statusCode()).isEqualTo(201);
+        var images = HttpRequest.newBuilder(uri("/internal/images/used"))
+                .header("Content-Type", "application/json")
+                .header("X-Service-Secret", "service-test")
+                .POST(HttpRequest.BodyPublishers.ofString(
+                        "[\"images/c.webp\",\"images/d.webp\",\"images/e.webp\"]"))
+                .build();
+        assertThat(send(images).body()).isEqualTo("[\"images/c.webp\",\"images/d.webp\"]");
+    }
+
+    @Test
     void tellsOrdersTheFeeAndWhichStallsAreOpen() throws Exception {
         var market = createMarket();
         var id = createStall(market, "1");
