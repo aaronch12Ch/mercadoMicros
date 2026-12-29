@@ -3,6 +3,7 @@ package com.app.authservice;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.app.authservice.exception.ApiException;
+import com.app.authservice.repository.AccountRepository;
 import com.app.authservice.service.Notifier;
 import io.zonky.test.db.postgres.embedded.EmbeddedPostgres;
 import java.io.IOException;
@@ -14,6 +15,9 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Executor;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -32,7 +36,7 @@ import org.springframework.test.context.DynamicPropertySource;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "spring.profiles.active=test", "spring.main.allow-bean-definition-overriding=true", "JWT_ISSUER=test-issuer", "JWT_AUDIENCE=test-audience",
         "ADMIN_EMAIL=admin@example.test", "ADMIN_INITIAL_PASSWORD=admin-test-password",
-        "WEB_URL=http://web.example.test", "NOTIFICATION_URL=http://localhost:1",
+        "WEB_URL=http://web.example.test/", "NOTIFICATION_URL=http://localhost:1",
         "SERVICE_CLIENT_SECRET=service-test", "GATEWAY_SECRET=gateway-test"})
 @Import(AuthFlowTest.Fakes.class)
 class AuthFlowTest {
@@ -95,6 +99,8 @@ class AuthFlowTest {
     }
 
     @Autowired
+    private AccountRepository accounts;
+    @Autowired
     private MutableClock clock;
     @Autowired
     private MemoryStore store;
@@ -152,6 +158,34 @@ class AuthFlowTest {
         clock.advance(Duration.ofHours(49));
         assertThat(send("POST", "/api/v1/auth/activate", "{\"token\":\"" + token + "\"}", null).statusCode())
                 .isEqualTo(410);
+    }
+
+    @Test
+    void limitsRegistrationsPerAddressWithoutBlockingSignIn() throws Exception {
+        for (int i = 0; i < 10; i++) {
+            assertThat(register("p" + i + "@example.test").statusCode()).isEqualTo(202);
+        }
+        var blocked = register("p10@example.test");
+        assertThat(blocked.statusCode()).isEqualTo(429);
+        assertThat(blocked.headers().firstValue("Retry-After")).isPresent();
+        assertThat(mailbox.values).hasSize(10);
+        assertThat(login("admin@example.test", "admin-test-password").statusCode()).isEqualTo(200);
+
+        clock.advance(Duration.ofMinutes(61));
+        assertThat(register("p10@example.test").statusCode()).isEqualTo(202);
+    }
+
+    @Test
+    void manyLookupsAtOnceDoNotExhaustTheConnectionPool() throws Exception {
+        try (var threads = Executors.newVirtualThreadPerTaskExecutor()) {
+            var lookups = new ArrayList<Future<Boolean>>();
+            for (int i = 0; i < 40; i++) {
+                lookups.add(threads.submit(() -> accounts.findByEmail("admin@example.test").isPresent()));
+            }
+            for (var lookup : lookups) {
+                assertThat(lookup.get(20, TimeUnit.SECONDS)).isTrue();
+            }
+        }
     }
 
     @Test

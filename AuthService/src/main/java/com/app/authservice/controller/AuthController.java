@@ -41,8 +41,8 @@ public class AuthController {
 
     @PostMapping("/register")
     @ResponseStatus(HttpStatus.ACCEPTED)
-    Responses.Message register(@Valid @RequestBody Requests.Register request) {
-        registration.register(request);
+    Responses.Message register(@Valid @RequestBody Requests.Register request, HttpServletRequest http) {
+        registration.register(request, clientAddress.of(http));
         return new Responses.Message("Revisa tu correo para confirmar la cuenta.");
     }
 

@@ -16,6 +16,13 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class AccountRepository {
 
+    // Los roles van en la misma consulta: una segunda consulta por fila pediría otra conexión sin soltar la
+    // primera y, con varias peticiones a la vez, el pool se quedaría trabado.
+    private static final String selectAccounts = """
+            SELECT users.*, ARRAY(SELECT r.name FROM roles r JOIN user_roles u ON u.role_id = r.id
+                WHERE u.user_id = users.id) AS role_names
+            FROM users""";
+
     private final JdbcClient jdbc;
 
     AccountRepository(JdbcClient jdbc) {
@@ -23,11 +30,11 @@ public class AccountRepository {
     }
 
     public Optional<Account> findByEmail(String email) {
-        return jdbc.sql("SELECT * FROM users WHERE lower(email) = ?").param(email).query(this::map).optional();
+        return jdbc.sql(selectAccounts + " WHERE lower(email) = ?").param(email).query(this::map).optional();
     }
 
     public Optional<Account> findById(long id) {
-        return jdbc.sql("SELECT * FROM users WHERE id = ?").param(id).query(this::map).optional();
+        return jdbc.sql(selectAccounts + " WHERE id = ?").param(id).query(this::map).optional();
     }
 
     public long create(String name, String email, String phone, String passwordHash, boolean enabled, Role role) {
@@ -51,7 +58,7 @@ public class AccountRepository {
     }
 
     public Optional<Account> findByLink(String linkHash, Instant now) {
-        return jdbc.sql("SELECT * FROM users WHERE link_hash = ? AND link_expires_at > ?")
+        return jdbc.sql(selectAccounts + " WHERE link_hash = ? AND link_expires_at > ?")
                 .params(linkHash, Timestamp.from(now)).query(this::map).optional();
     }
 
@@ -84,18 +91,18 @@ public class AccountRepository {
     }
 
     public List<Account> page(int page, int size) {
-        return jdbc.sql("SELECT * FROM users ORDER BY id LIMIT ? OFFSET ?")
+        return jdbc.sql(selectAccounts + " ORDER BY id LIMIT ? OFFSET ?")
                 .params(size, (long) page * size).query(this::map).list();
     }
 
     private Account map(ResultSet row, int number) throws SQLException {
-        long id = row.getLong("id");
         var roles = EnumSet.noneOf(Role.class);
-        jdbc.sql("SELECT r.name FROM roles r JOIN user_roles u ON u.role_id = r.id WHERE u.user_id = ?")
-                .param(id).query(String.class).list().forEach(name -> roles.add(Role.valueOf(name)));
+        for (var name : (String[]) row.getArray("role_names").getArray()) {
+            roles.add(Role.valueOf(name));
+        }
         var expires = row.getTimestamp("link_expires_at");
         var purpose = row.getString("link_purpose");
-        return new Account(id, row.getString("name"), row.getString("email"), row.getString("phone"),
+        return new Account(row.getLong("id"), row.getString("name"), row.getString("email"), row.getString("phone"),
                 row.getString("password_hash"),
                 row.getBoolean("enabled"), row.getInt("account_version"),
                 purpose == null ? null : LinkPurpose.valueOf(purpose),
