@@ -9,6 +9,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
+import java.util.List;
 
 public final class Requests {
 
@@ -31,7 +32,11 @@ public final class Requests {
             @NotBlank(message = "Escribe el nombre.") @Size(max = 150) String name,
             @NotBlank(message = "Escribe la dirección.") @Size(max = 255) String address,
             @DecimalMin("-90") @DecimalMax("90") Double latitude,
-            @DecimalMin("-180") @DecimalMax("180") Double longitude) {
+            @DecimalMin("-180") @DecimalMax("180") Double longitude,
+            // Sin la lista se conservan las fotos que ya había.
+            @Size(max = 5, message = "Máximo 5 fotos por mercado.")
+            List<@NotNull @Size(max = 255) @Pattern(regexp = "https?://.+", message = "Debe empezar con http:// o https://.")
+                    String> photos) {
 
         @AssertTrue(message = "La ubicación del mercado está incompleta.")
         public boolean isLocationComplete() {
@@ -45,6 +50,8 @@ public final class Requests {
             @NotBlank(message = "Escribe el número de puesto.") @Size(max = 20) String number,
             @Size(max = 255) @Pattern(regexp = "https?://.+", message = "Debe empezar con http:// o https://.")
             String imageUrl,
+            @Size(max = 255) @Pattern(regexp = "https?://.+", message = "Debe empezar con http:// o https://.")
+            String imageUrl2,
             Long version) {
     }
 

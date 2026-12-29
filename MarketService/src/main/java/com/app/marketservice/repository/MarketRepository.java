@@ -7,6 +7,8 @@ import com.app.marketservice.model.MarketSummary;
 import com.app.marketservice.model.Stall;
 import com.app.marketservice.model.StallState;
 import com.app.marketservice.model.Zone;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -56,27 +58,28 @@ public class MarketRepository {
                 SELECT * FROM markets WHERE CAST(:zone AS BIGINT) IS NULL OR zone_id = :zone
                 ORDER BY id LIMIT :size OFFSET :offset""")
                 .param("zone", zoneId).param("size", pageSize).param("offset", offset(page))
-                .query(Market.class).list();
+                .query(MarketRepository::toMarket).list();
     }
 
     public Optional<Market> market(long id) {
-        return jdbc.sql("SELECT * FROM markets WHERE id = ?").param(id).query(Market.class).optional();
+        return jdbc.sql("SELECT * FROM markets WHERE id = ?").param(id).query(MarketRepository::toMarket).optional();
     }
 
     public long createMarket(Requests.Market market) {
         return jdbc.sql("""
-                INSERT INTO markets (zone_id, name, address, latitude, longitude)
-                VALUES (?, ?, ?, ?, ?) RETURNING id""")
+                INSERT INTO markets (zone_id, name, address, latitude, longitude, photos)
+                VALUES (?, ?, ?, ?, ?, COALESCE(CAST(? AS TEXT[]), '{}')) RETURNING id""")
                 .params(market.zoneId(), market.name().strip(), market.address().strip(), market.latitude(),
-                        market.longitude())
+                        market.longitude(), array(market.photos()))
                 .query(Long.class).single();
     }
 
     public boolean updateMarket(long id, Requests.Market market) {
         return jdbc.sql("""
-                UPDATE markets SET zone_id = ?, name = ?, address = ?, latitude = ?, longitude = ? WHERE id = ?""")
+                UPDATE markets SET zone_id = ?, name = ?, address = ?, latitude = ?, longitude = ?,
+                    photos = COALESCE(CAST(? AS TEXT[]), photos) WHERE id = ?""")
                 .params(market.zoneId(), market.name().strip(), market.address().strip(), market.latitude(),
-                        market.longitude(), id)
+                        market.longitude(), array(market.photos()), id)
                 .update() == 1;
     }
 
@@ -97,18 +100,22 @@ public class MarketRepository {
     }
 
     public long createStall(Requests.Stall stall) {
-        return jdbc.sql("INSERT INTO stalls (market_id, name, number, image_url) VALUES (?, ?, ?, ?) RETURNING id")
-                .params(stall.marketId(), stall.name().strip(), stall.number().strip(), stall.imageUrl())
+        return jdbc.sql("""
+                INSERT INTO stalls (market_id, name, number, image_url, image_url2)
+                VALUES (?, ?, ?, ?, ?) RETURNING id""")
+                .params(stall.marketId(), stall.name().strip(), stall.number().strip(), stall.imageUrl(),
+                        stall.imageUrl2())
                 .query(Long.class).single();
     }
 
     /** Falso si alguien más guardó después de que se leyó esa versión. */
     public boolean updateStall(long id, Requests.Stall stall) {
         return jdbc.sql("""
-                UPDATE stalls SET market_id = ?, name = ?, number = ?, image_url = ?, version = version + 1
+                UPDATE stalls SET market_id = ?, name = ?, number = ?, image_url = ?, image_url2 = ?,
+                    version = version + 1
                 WHERE id = ? AND version = ?""")
-                .params(stall.marketId(), stall.name().strip(), stall.number().strip(), stall.imageUrl(), id,
-                        stall.version())
+                .params(stall.marketId(), stall.name().strip(), stall.number().strip(), stall.imageUrl(),
+                        stall.imageUrl2(), id, stall.version())
                 .update() == 1;
     }
 
@@ -177,9 +184,23 @@ public class MarketRepository {
 
     public List<String> usedImages(Collection<String> keys) {
         return keys.stream()
-                .filter(key -> jdbc.sql("SELECT EXISTS (SELECT 1 FROM stalls WHERE right(image_url, ?) = ?)")
-                        .params(key.length() + 1, "/" + key).query(Boolean.class).single())
+                .filter(key -> jdbc.sql("""
+                        SELECT EXISTS (SELECT 1 FROM stalls
+                                       WHERE right(image_url, :size) = :end OR right(image_url2, :size) = :end)
+                            OR EXISTS (SELECT 1 FROM markets, unnest(photos) AS photo
+                                       WHERE right(photo, :size) = :end)""")
+                        .param("size", key.length() + 1).param("end", "/" + key).query(Boolean.class).single())
                 .toList();
+    }
+
+    private static Market toMarket(ResultSet row, int index) throws SQLException {
+        return new Market(row.getLong("id"), row.getLong("zone_id"), row.getString("name"), row.getString("address"),
+                row.getObject("latitude", Double.class), row.getObject("longitude", Double.class),
+                List.of((String[]) row.getArray("photos").getArray()));
+    }
+
+    private static String[] array(List<String> photos) {
+        return photos == null ? null : photos.toArray(String[]::new);
     }
 
     private static long offset(int page) {
