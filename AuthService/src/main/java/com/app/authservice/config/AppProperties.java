@@ -16,4 +16,9 @@ public record AppProperties(
         @NotBlank String notificationUrl,
         @NotBlank String serviceSecret,
         @NotBlank String gatewaySecret) {
+
+    public AppProperties {
+        // Los enlaces de los correos agregan su propia "/". Con dos, Android ya no los abre en la app.
+        webUrl = webUrl == null ? null : webUrl.strip().replaceAll("/+$", "");
+    }
 }

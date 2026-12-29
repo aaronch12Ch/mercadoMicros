@@ -5,7 +5,9 @@ import com.app.authservice.exception.ApiException;
 import com.app.authservice.model.LinkPurpose;
 import com.app.authservice.model.Role;
 import com.app.authservice.repository.AccountRepository;
+import com.app.authservice.repository.TemporaryStore;
 import java.time.Clock;
+import java.time.Duration;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -18,14 +20,20 @@ public class RegistrationService {
 
     private static final Logger log = LoggerFactory.getLogger(RegistrationService.class);
 
+    // Cada registro manda un correo, y la cuota de correo es la misma que usan los códigos para entrar.
+    private static final int maxPerAddressPerHour = 10;
+    private static final int maxPerDay = 100;
+
     private final AccountRepository accounts;
+    private final TemporaryStore store;
     private final PasswordEncoder encoder;
     private final Links links;
     private final SessionService sessions;
     private final Clock clock;
 
     RegistrationService(AccountRepository accounts, PasswordEncoder encoder, Links links, SessionService sessions,
-            Clock clock) {
+            Clock clock, TemporaryStore store) {
+        this.store = store;
         this.accounts = accounts;
         this.encoder = encoder;
         this.links = links;
@@ -35,8 +43,11 @@ public class RegistrationService {
 
     /** Responde igual exista o no la cuenta. Si el correo falla, la transacción se deshace. */
     @Transactional
-    public void register(Requests.Register request) {
+    public void register(Requests.Register request, String address) {
         Passwords.check(request.password());
+        // Se cuenta antes de buscar la cuenta, para que el límite no delate qué correos existen.
+        limit("registrations:address:" + address, maxPerAddressPerHour, Duration.ofHours(1));
+        limit("registrations:all", maxPerDay, Duration.ofDays(1));
         var email = Passwords.normalizeEmail(request.email());
         var name = request.name().strip();
         var hash = encoder.encode(request.password());
@@ -76,6 +87,14 @@ public class RegistrationService {
         }
         sessions.publishVersion(account.id(), account.accountVersion() + 1);
         log.info("event=link_used purpose={} userId={}", account.linkPurpose(), account.id());
+    }
+
+    private void limit(String key, int max, Duration window) {
+        if (store.increment(key, window) > max) {
+            store.decrement(key);
+            throw new ApiException(HttpStatus.TOO_MANY_REQUESTS,
+                    "Se alcanzó el límite de registros. Intenta más tarde.", store.timeToLive(key));
+        }
     }
 
     private static ApiException invalidLink() {
