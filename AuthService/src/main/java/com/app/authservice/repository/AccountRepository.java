@@ -57,6 +57,11 @@ public class AccountRepository {
                 .params(linkHash, purpose.name(), Timestamp.from(expiresAt), id).update();
     }
 
+    public void expireLink(String linkHash, Instant now) {
+        jdbc.sql("UPDATE users SET link_expires_at = ? WHERE link_hash = ?")
+                .params(Timestamp.from(now), linkHash).update();
+    }
+
     public Optional<Account> findByLink(String linkHash, Instant now) {
         return jdbc.sql(selectAccounts + " WHERE link_hash = ? AND link_expires_at > ?")
                 .params(linkHash, Timestamp.from(now)).query(this::map).optional();

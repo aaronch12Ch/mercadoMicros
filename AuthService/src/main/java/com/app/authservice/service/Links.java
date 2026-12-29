@@ -24,14 +24,23 @@ public class Links {
     }
 
     void send(long userId, String email, String name, LinkPurpose purpose) {
+        deliver(save(userId, purpose), email, name, purpose);
+    }
+
+    /** Guarda el enlace sin mandarlo, para poder enviar el correo fuera de la transacción. */
+    String save(long userId, LinkPurpose purpose) {
         var lifetime = purpose == LinkPurpose.RECOVERY ? Duration.ofMinutes(30) : Duration.ofHours(48);
+        var token = Passwords.randomToken();
+        accounts.saveLink(userId, purpose, Passwords.fingerprint(token), clock.instant().plus(lifetime));
+        return token;
+    }
+
+    void deliver(String token, String email, String name, LinkPurpose purpose) {
         var kind = switch (purpose) {
             case CONFIRMATION -> Notifier.Kind.CONFIRMATION;
             case INVITATION -> Notifier.Kind.INVITATION;
             case RECOVERY -> Notifier.Kind.RECOVERY;
         };
-        var token = Passwords.randomToken();
-        accounts.saveLink(userId, purpose, Passwords.fingerprint(token), clock.instant().plus(lifetime));
         notifier.send(kind, email, name, properties.webUrl() + "/activar#" + token);
     }
 }

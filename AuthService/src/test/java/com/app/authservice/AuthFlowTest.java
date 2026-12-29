@@ -19,6 +19,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -77,12 +78,14 @@ class AuthFlowTest {
         final List<String> values = new ArrayList<>();
 
         boolean failing;
+        boolean sentInsideTransaction;
 
         @Override
         public void send(Kind kind, String email, String name, String value) {
             if (failing) {
                 throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "Sin correo");
             }
+            sentInsideTransaction |= TransactionSynchronizationManager.isActualTransactionActive();
             values.add(value);
         }
 
@@ -116,6 +119,7 @@ class AuthFlowTest {
         store.clear();
         mailbox.values.clear();
         mailbox.failing = false;
+        mailbox.sentInsideTransaction = false;
         jdbc.sql("DELETE FROM users WHERE email <> 'admin@example.test'").update();
     }
 
@@ -186,6 +190,43 @@ class AuthFlowTest {
                 assertThat(lookup.get(20, TimeUnit.SECONDS)).isTrue();
             }
         }
+    }
+
+    @Test
+    void theApiOnlyAnswersToTheGateway() throws Exception {
+        var direct = HttpRequest.newBuilder(uri("/api/v1/auth/login")).header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(credentials("admin@example.test", "admin-test-password")))
+                .build();
+        assertThat(send(direct).statusCode()).isEqualTo(403);
+        assertThat(send(HttpRequest.newBuilder(uri("/actuator/health")).build()).statusCode()).isEqualTo(200);
+    }
+
+    @Test
+    void oneMailboxCannotBeFloodedWithVariants() throws Exception {
+        for (int i = 0; i < 3; i++) {
+            assertThat(register("eva+" + i + "@example.test").statusCode()).isEqualTo(202);
+        }
+        assertThat(register("eva+3@example.test").statusCode()).isEqualTo(429);
+        assertThat(mailbox.values).hasSize(3);
+    }
+
+    @Test
+    void registrationSendsTheMailOutsideTheTransactionAndCanBeRetried() throws Exception {
+        mailbox.failing = true;
+        assertThat(register("ana@example.test").statusCode()).isEqualTo(503);
+        mailbox.failing = false;
+        assertThat(register("ana@example.test").statusCode()).isEqualTo(202);
+        assertThat(mailbox.values).hasSize(1);
+        assertThat(mailbox.sentInsideTransaction).isFalse();
+    }
+
+    @Test
+    void anOldAccountVersionDoesNotOverwriteARevocation() throws Exception {
+        var token = field(signIn("admin@example.test", "admin-test-password"), "token");
+        var id = jdbc.sql("SELECT id FROM users WHERE email = 'admin@example.test'").query(Long.class).single();
+        store.put("account:version:" + id, "999", Duration.ofHours(1));
+        assertThat(renew(token)).isEqualTo(200);
+        assertThat(store.get("account:version:" + id)).hasValue("999");
     }
 
     @Test
@@ -509,6 +550,9 @@ class AuthFlowTest {
         }
         if (token != null) {
             request.header("Authorization", "Bearer " + token);
+        }
+        if (path.startsWith("/api/")) {
+            request.header("X-Gateway-Secret", "gateway-test");
         }
         return send(request.build());
     }

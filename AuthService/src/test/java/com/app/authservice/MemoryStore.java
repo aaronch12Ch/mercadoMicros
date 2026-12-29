@@ -30,6 +30,13 @@ class MemoryStore implements TemporaryStore {
     }
 
     @Override
+    public synchronized void raise(String key, long value, Duration ttl) {
+        if (get(key).map(Long::parseLong).orElse(Long.MIN_VALUE) <= value) {
+            put(key, String.valueOf(value), ttl);
+        }
+    }
+
+    @Override
     public synchronized Optional<String> get(String key) {
         var entry = entries.get(key);
         if (entry == null || !entry.expiresAt().isAfter(clock.instant())) {

@@ -22,6 +22,13 @@ public class RedisStore implements TemporaryStore {
             if redis.call('EXISTS', KEYS[1]) == 1 then return redis.call('DECR', KEYS[1]) end
             return 0""", Long.class);
 
+    // Comparar y guardar en un solo paso: entre dos peticiones no puede colarse una versión vieja.
+    private static final RedisScript<Long> raise = new DefaultRedisScript<>("""
+            local current = redis.call('GET', KEYS[1])
+            if current and tonumber(current) > tonumber(ARGV[1]) then return 0 end
+            redis.call('SET', KEYS[1], ARGV[1], 'PX', ARGV[2])
+            return 1""", Long.class);
+
     private final StringRedisTemplate redis;
 
     public RedisStore(StringRedisTemplate redis) {
@@ -31,6 +38,11 @@ public class RedisStore implements TemporaryStore {
     @Override
     public void put(String key, String value, Duration ttl) {
         redis.opsForValue().set(key, value, ttl);
+    }
+
+    @Override
+    public void raise(String key, long value, Duration ttl) {
+        redis.execute(raise, List.of(key), String.valueOf(value), String.valueOf(ttl.toMillis()));
     }
 
     @Override

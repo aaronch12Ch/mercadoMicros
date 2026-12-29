@@ -3,6 +3,7 @@ package com.app.notificationservice;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.app.notificationservice.service.MailSender;
+import com.app.notificationservice.service.RejectedRecipientException;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -31,7 +32,15 @@ class NotificationServiceApplicationTest {
         @Bean
         @Primary
         MailSender fakeSender() {
-            return (to, subject, html) -> sent.add(html);
+            return (to, subject, html) -> {
+                if (to.startsWith("rejected")) {
+                    throw new RejectedRecipientException(new IllegalArgumentException());
+                }
+                if (to.startsWith("down")) {
+                    throw new IllegalStateException();
+                }
+                sent.add(html);
+            };
         }
     }
 
@@ -56,14 +65,24 @@ class NotificationServiceApplicationTest {
     }
 
     @Test
+    void tellsARejectedAddressApartFromAMailOutage() throws Exception {
+        assertThat(status(mail("test-secret", "Ana", "rejected@example.test"))).isEqualTo(422);
+        assertThat(status(mail("test-secret", "Ana", "down@example.test"))).isEqualTo(503);
+    }
+
+    @Test
     void escapesWhatPeopleType() throws Exception {
         assertThat(status(mail("test-secret", "<b>Ana</b>"))).isEqualTo(204);
         assertThat(sent).singleElement().asString().contains("&lt;b&gt;Ana").doesNotContain("<b>Ana");
     }
 
     private HttpRequest mail(String secret, String name) {
+        return mail(secret, name, "ana@example.test");
+    }
+
+    private HttpRequest mail(String secret, String name, String to) {
         var body = """
-                {"kind":"ACCESS_CODE","to":"ana@example.test","name":"%s","value":"123456"}""".formatted(name);
+                {"kind":"ACCESS_CODE","to":"%s","name":"%s","value":"123456"}""".formatted(to, name);
         return HttpRequest.newBuilder(uri("/internal/mail"))
                 .header("Content-Type", "application/json")
                 .header("X-Service-Secret", secret)

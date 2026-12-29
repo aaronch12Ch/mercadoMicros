@@ -36,6 +36,11 @@ class RedisStoreTest {
         assertThat(store.get("missing")).isEmpty();
         assertThat(store.delete("count")).isTrue();
         assertThat(store.delete("count")).isFalse();
+        store.raise("version", 3, Duration.ofMinutes(1));
+        store.raise("version", 2, Duration.ofMinutes(1));
+        assertThat(store.get("version")).hasValue("3");
+        store.raise("version", 4, Duration.ofMinutes(1));
+        assertThat(store.get("version")).hasValue("4");
         factory.destroy();
     }
 }

@@ -14,6 +14,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 @Service
 public class RegistrationService {
@@ -23,6 +24,7 @@ public class RegistrationService {
     // Cada registro manda un correo, y la cuota de correo es la misma que usan los códigos para entrar.
     private static final int maxPerAddressPerHour = 10;
     private static final int maxPerDay = 100;
+    private static final int maxPerMailboxPerDay = 3;
 
     private final AccountRepository accounts;
     private final TemporaryStore store;
@@ -30,9 +32,11 @@ public class RegistrationService {
     private final Links links;
     private final SessionService sessions;
     private final Clock clock;
+    private final TransactionTemplate transaction;
 
     RegistrationService(AccountRepository accounts, PasswordEncoder encoder, Links links, SessionService sessions,
-            Clock clock, TemporaryStore store) {
+            Clock clock, TemporaryStore store, TransactionTemplate transaction) {
+        this.transaction = transaction;
         this.store = store;
         this.accounts = accounts;
         this.encoder = encoder;
@@ -41,16 +45,34 @@ public class RegistrationService {
         this.clock = clock;
     }
 
-    /** Responde igual exista o no la cuenta. Si el correo falla, la transacción se deshace. */
-    @Transactional
+    /**
+     * Responde igual exista o no la cuenta. La contraseña se cifra y el correo se manda sin tener abierta una
+     * conexión a la base: el servicio de correo puede tardar y las conexiones son pocas.
+     */
     public void register(Requests.Register request, String address) {
         Passwords.check(request.password());
-        // Se cuenta antes de buscar la cuenta, para que el límite no delate qué correos existen.
-        limit("registrations:address:" + address, maxPerAddressPerHour, Duration.ofHours(1));
-        limit("registrations:all", maxPerDay, Duration.ofDays(1));
         var email = Passwords.normalizeEmail(request.email());
         var name = request.name().strip();
+        // Se cuenta antes de buscar la cuenta, para que el límite no delate qué correos existen.
+        limit("registrations:address:" + address, maxPerAddressPerHour, Duration.ofHours(1));
+        limit("registrations:mailbox:" + mailbox(email), maxPerMailboxPerDay, Duration.ofDays(1));
+        limit("registrations:all", maxPerDay, Duration.ofDays(1));
         var hash = encoder.encode(request.password());
+        var pending = transaction.execute(status -> save(request, email, name, hash));
+        if (pending == null) {
+            return;
+        }
+        try {
+            links.deliver(pending.token(), email, name, LinkPurpose.CONFIRMATION);
+        } catch (RuntimeException failure) {
+            // Sin correo no hay forma de confirmar: se deja todo como para volver a intentarlo.
+            transaction.executeWithoutResult(status -> discard(pending));
+            throw failure;
+        }
+        log.info("event=registration email={}", Passwords.mask(email));
+    }
+
+    private Pending save(Requests.Register request, String email, String name, String hash) {
         var existing = accounts.findByEmail(email);
         long id;
         if (existing.isEmpty()) {
@@ -60,13 +82,25 @@ public class RegistrationService {
             // Solo se rehace un registro propio que venció: ni cuentas activas ni invitaciones.
             if (account.enabled() || account.linkPurpose() != LinkPurpose.CONFIRMATION
                     || account.linkExpiresAt().isAfter(clock.instant())) {
-                return;
+                return null;
             }
             id = account.id();
             accounts.replacePending(id, name, request.phone(), hash);
         }
-        links.send(id, email, name, LinkPurpose.CONFIRMATION);
-        log.info("event=registration email={}", Passwords.mask(email));
+        return new Pending(id, existing.isEmpty(), links.save(id, LinkPurpose.CONFIRMATION));
+    }
+
+    private void discard(Pending pending) {
+        if (pending.created()) {
+            accounts.delete(pending.id());
+        } else {
+            accounts.expireLink(Passwords.fingerprint(pending.token()), clock.instant());
+        }
+    }
+
+    /** ana+1@x y ana+2@x llegan al mismo buzón. */
+    private static String mailbox(String email) {
+        return email.replaceFirst("\\+[^@]*@", "@");
     }
 
     /** La confirmación no pide contraseña; la invitación y la recuperación sí. */
@@ -95,6 +129,9 @@ public class RegistrationService {
             throw new ApiException(HttpStatus.TOO_MANY_REQUESTS,
                     "Se alcanzó el límite de registros. Intenta más tarde.", store.timeToLive(key));
         }
+    }
+
+    private record Pending(long id, boolean created, String token) {
     }
 
     private static ApiException invalidLink() {
