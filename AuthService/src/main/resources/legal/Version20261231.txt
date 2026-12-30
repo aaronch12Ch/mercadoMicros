@@ -49,7 +49,7 @@ Términos de uso
 
 Versión 2026-12-31
 
-Qué es Marchante
+Qué es Mercapuerta
 
 Un servicio operado por Aarón Córdova para pedir en línea productos a los locales de mercados públicos y recibirlos en tu domicilio. Los productos los venden los locales.
 

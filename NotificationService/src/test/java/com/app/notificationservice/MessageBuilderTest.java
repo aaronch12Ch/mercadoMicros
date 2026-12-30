@@ -16,6 +16,13 @@ class MessageBuilderTest {
     }
 
     @Test
+    void whatAPersonTypesCannotAddHtml() {
+        var message = MessageBuilder.build(new MailRequest(MailRequest.Kind.INVITATION, "ana@example.test",
+                "<img src=x>", "https://web.test/activar#abc", null));
+        assertThat(message.html()).contains("&lt;img src=x&gt;").doesNotContain("<img src=x>");
+    }
+
+    @Test
     void everyKindOfMailGreetsAndCarriesItsValue() {
         for (var kind : MailRequest.Kind.values()) {
             var message = MessageBuilder.build(new MailRequest(kind, "ana@example.test", "Ana", "value-123", null));

@@ -24,11 +24,11 @@ public class SmtpMailSender implements MailSender {
     public void send(String to, String subject, String html) {
         var message = mail.createMimeMessage();
         try {
-            var helper = new MimeMessageHelper(message, "UTF-8");
+            var helper = new MimeMessageHelper(message, true, "UTF-8");
             helper.setFrom(properties.mailFrom());
             helper.setTo(to);
             helper.setSubject(subject);
-            helper.setText(html, true);
+            MailContent.fill(helper, html);
         } catch (MessagingException invalid) {
             throw new IllegalStateException("No se pudo armar el correo", invalid);
         }
