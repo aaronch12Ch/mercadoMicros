@@ -6,8 +6,10 @@ import com.app.orderservice.event.OrderEvent;
 import com.app.orderservice.exception.ApiException;
 import com.app.orderservice.model.Item;
 import com.app.orderservice.model.Order;
+import com.app.orderservice.model.PaymentMethod;
 import com.app.orderservice.repository.OrderRepository;
 import com.app.orderservice.repository.OutboxRepository;
+import com.app.orderservice.repository.PaymentRepository;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.security.SecureRandom;
@@ -38,9 +40,11 @@ public class CheckoutService {
     private final TransactionTemplate transaction;
     private final Rewards rewards;
     private final OutboxRepository outbox;
+    private final PaymentRepository payments;
 
     CheckoutService(OrderRepository orders, OrderViews views, Shop shop, TransactionTemplate transaction,
-            Rewards rewards, OutboxRepository outbox) {
+            Rewards rewards, OutboxRepository outbox, PaymentRepository payments) {
+        this.payments = payments;
         this.rewards = rewards;
         this.outbox = outbox;
         this.orders = orders;
@@ -62,13 +66,17 @@ public class CheckoutService {
         var total = parts.values().stream().flatMap(List::stream)
                 .map(CheckoutService::subtotal)
                 .reduce(fee, BigDecimal::add);
+        var method = request.paymentMethod() == null ? PaymentMethod.CASH : request.paymentMethod();
+        if (method == PaymentMethod.TRANSFER && payments.account().isEmpty()) {
+            throw conflict("Todavía no se reciben transferencias. Elige efectivo.");
+        }
         var code = String.format(Locale.ROOT, "%04d", random.nextInt(10_000));
         var reserved = new AtomicReference<Long>();
         try {
             var id = transaction.execute(status -> {
                 long order = orders.create(request.requestId(), clientId, request.marketId(),
                         request.address().strip(), code, fee, total, request.latitude(),
-                        request.longitude());
+                        request.longitude(), method);
                 parts.forEach((stallId, items) -> {
                     long part = orders.createPart(order, stallId);
                     items.forEach(item -> orders.addItem(part, item));

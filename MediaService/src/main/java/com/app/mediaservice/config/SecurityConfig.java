@@ -47,6 +47,7 @@ public class SecurityConfig {
                         .requestMatchers("/actuator/health", "/actuator/health/**", "/error").permitAll()
                         .requestMatchers("/internal/**").hasRole("SERVICE")
                         .requestMatchers("/api/v1/media/images").hasAnyRole("ADMIN", "WORKER")
+                        .requestMatchers("/api/v1/media/letters", "/api/v1/media/letters/*/file").hasRole("ADMIN")
                         .anyRequest().denyAll())
                 .exceptionHandling(errors -> errors
                         .authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))

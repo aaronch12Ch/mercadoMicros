@@ -40,7 +40,7 @@ spring:
             - id: orders
               uri: ${ORDER_URL:http://localhost:8084}
               predicates:
-                - Path=/api/v1/orders,/api/v1/orders/**,/api/v1/stall-orders,/api/v1/stall-orders/**
+                - Path=/api/v1/orders,/api/v1/orders/**,/api/v1/stall-orders,/api/v1/stall-orders/**,/api/v1/payment-account,/api/v1/settlements,/api/v1/settlements/**
             - id: market
               uri: ${MARKET_URL:http://localhost:8082}
               predicates:

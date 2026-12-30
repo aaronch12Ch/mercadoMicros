@@ -171,7 +171,7 @@ class AuthFlowTest {
         var proof = jdbc.sql("SELECT email, version, ip, accepted_at IS NOT NULL AS dated FROM consents").query()
                 .listOfRows();
         assertThat(proof).hasSize(1);
-        assertThat(proof.get(0)).containsEntry("email", "ana@example.test").containsEntry("version", "2026-12-29")
+        assertThat(proof.get(0)).containsEntry("email", "ana@example.test").containsEntry("version", "2026-12-30")
                 .containsEntry("dated", true);
         assertThat((String) proof.get(0).get("ip")).isNotBlank();
     }
@@ -189,7 +189,7 @@ class AuthFlowTest {
         var content = ArgumentCaptor.forClass(String.class);
         var key = ArgumentCaptor.forClass(String.class);
         Mockito.verify(consentStorage, times(2)).put(key.capture(), content.capture());
-        assertThat(key.getValue()).startsWith("consents/2026-12-29/").doesNotContain("ana");
+        assertThat(key.getValue()).startsWith("consents/2026-12-30/").doesNotContain("ana");
         assertThat(content.getValue()).contains("Correo: ana@example.test", "Dirección IP:", "Aviso de privacidad",
                 "Términos de uso");
     }
@@ -561,7 +561,7 @@ class AuthFlowTest {
 
     private HttpResponse<String> register(String email, String secret) throws Exception {
         var body = """
-                {"name":"Ana","email":"%s","phone":"5512345678","password":"%s","acceptedTerms":"2026-12-29"}"""
+                {"name":"Ana","email":"%s","phone":"5512345678","password":"%s","acceptedTerms":"2026-12-30"}"""
                 .formatted(email, secret);
         return send("POST", "/api/v1/auth/register", body, null);
     }

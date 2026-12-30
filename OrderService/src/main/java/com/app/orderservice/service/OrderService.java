@@ -119,7 +119,8 @@ public class OrderService {
         var order = visible(orders.lock(id).orElse(null), userId, administrator);
         boolean allowed = administrator
                 ? order.status() != OrderStatus.DELIVERED && order.status() != OrderStatus.CANCELLED
-                : order.status() == OrderStatus.PLACED || order.decisionPending() && isOpen(order);
+                : order.decisionPending() && isOpen(order) || order.status() == OrderStatus.PLACED
+                        && order.paidAt() == null && order.paymentReportedAt() == null;
         require(allowed);
         orders.update(id, OrderStatus.CANCELLED, false, order.total(), reason);
         returnPoints(order);
@@ -159,7 +160,7 @@ public class OrderService {
 
     private Order open(long orderId) {
         var order = orders.lock(orderId).orElseThrow(OrderService::missing);
-        require(isOpen(order));
+        require(isOpen(order) && !order.awaitingPayment());
         return order;
     }
 

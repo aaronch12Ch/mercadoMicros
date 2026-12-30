@@ -62,6 +62,13 @@ public class StallService {
         log.info("event=stall_deleted stallId={}", id);
     }
 
+    @Transactional
+    public void authorize(long id) {
+        find(id);
+        markets.authorize(id);
+        audit.record("STALL", "AUTHORIZED", id, id, null, null);
+    }
+
     /** El rol no basta: un trabajador solo puede tocar el local que atiende. */
     public void setOpen(long id, boolean open, long actorId, boolean administrator) {
         if (!administrator && markets.stallOf(actorId).filter(stall -> stall == id).isEmpty()) {

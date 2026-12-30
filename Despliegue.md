@@ -67,6 +67,11 @@ pública**: la política del paso 2 solo abre `images/*`, no la amplíes.
 
 Sin esas variables el registro funciona igual y las aceptaciones esperan en la tabla `consents` hasta que las pongas.
 
+### Cartas de locales y mercados
+
+MediaService las guarda en `documents/` del mismo bucket, que tampoco debe ser público. A su usuario de IAM agrégale
+`s3:PutObject` y `s3:GetObject` sobre `arn:aws:s3:::<bucket>/documents/*`.
+
 ## 5. Correo (Gmail)
 
 1. En Google Cloud, activa *Gmail API* y configura la pantalla de consentimiento.

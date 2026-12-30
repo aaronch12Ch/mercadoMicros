@@ -52,6 +52,11 @@ public class SecurityConfig {
                         .hasRole("CLIENT")
                         .requestMatchers("/api/v1/orders", "/api/v1/orders/*", "/api/v1/orders/*/cancel")
                         .hasAnyRole("CLIENT", "ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/v1/orders/*/payment-report").hasRole("CLIENT")
+                        .requestMatchers(HttpMethod.POST, "/api/v1/orders/*/payment-confirmation").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/api/v1/payment-account").hasAnyRole("CLIENT", "ADMIN")
+                        .requestMatchers("/api/v1/payment-account", "/api/v1/settlements", "/api/v1/settlements/**")
+                        .hasRole("ADMIN")
                         .anyRequest().denyAll())
                 .exceptionHandling(errors -> errors
                         .authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))

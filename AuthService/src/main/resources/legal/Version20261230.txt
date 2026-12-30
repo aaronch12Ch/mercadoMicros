@@ -1,0 +1,82 @@
+Aviso de privacidad
+
+Versión 2026-12-30
+
+Quién es responsable de tus datos
+
+Aarón Córdova, con domicilio en Sur 22 y Oriente 253, Iztacalco, Ciudad de México. Contacto para datos personales: cordovah.aaron@gmail.com.
+
+Qué datos recabamos
+
+- Contacto: nombre, correo y teléfono.
+- Acceso: tu contraseña, guardada cifrada de forma que no podemos leerla.
+- Entrega: dirección, referencias y, solo si la compartes, tu ubicación.
+- Uso: tus pedidos, puntos y premios.
+- Repartidores: su ubicación mientras realizan una entrega.
+- Técnicos: dirección IP, fecha y hora de accesos y cambios, y registros de errores del servidor.
+No pedimos datos personales sensibles ni datos de tarjetas. Puedes pagar en efectivo o por transferencia; al confirmar una transferencia vemos en nuestro banco el nombre y la cuenta de quien pagó.
+De los locales y mercados guardamos su carta de autorización firmada, en un almacén privado que solo el administrador puede consultar.
+
+Para qué los usamos
+
+- Crear y proteger tu cuenta, incluidos los códigos que te enviamos por correo.
+- Tomar, preparar, cobrar y entregar tus pedidos.
+- Llevar tus puntos y premios.
+- Prevenir abusos, resolver aclaraciones y cumplir obligaciones legales.
+No usamos tus datos para publicidad y no los vendemos.
+
+Quién más los ve
+
+El local y el repartidor reciben lo necesario para preparar y entregar tu pedido. Para operar usamos proveedores que pueden estar fuera de México: Render y Amazon Web Services (servidores e imágenes), Neon y MongoDB Atlas (bases de datos), Google (envío de correos) y OpenStreetMap (mapas y búsqueda de direcciones). También los entregaremos si una autoridad competente lo exige conforme a la ley.
+
+Tus derechos (ARCO)
+
+Puedes pedir acceso, rectificación, cancelación u oposición sobre tus datos, limitar su uso o retirar tu consentimiento. Escribe a cordovah.aaron@gmail.com desde el correo de tu cuenta con tu nombre, lo que solicitas y un documento que te identifique. Responderemos en un máximo de 20 días hábiles y, si procede, lo haremos efectivo en los 15 días hábiles siguientes. Si no quedas conforme, puedes acudir a la Secretaría Anticorrupción y Buen Gobierno.
+
+Cuánto tiempo los conservamos
+
+Mientras tu cuenta exista y después solo el tiempo que exija la ley. La prueba de que aceptaste este aviso (fecha, versión, correo y dirección IP) se conserva como respaldo legal.
+
+Datos en tu equipo
+
+La sesión y el carrito se guardan en tu navegador. No usamos cookies de publicidad ni de seguimiento.
+
+Cambios
+
+Si este aviso cambia, publicaremos aquí la nueva versión con su fecha.
+
+Términos de uso
+
+Versión 2026-12-30
+
+Qué es appMercado
+
+Un servicio operado por Aarón Córdova para pedir en línea productos a los locales de mercados públicos y recibirlos en tu domicilio. Los productos los venden los locales.
+
+Tu cuenta
+
+Debes ser mayor de edad, dar datos verdaderos y cuidar tu contraseña y tus códigos. Podemos suspender cuentas con uso indebido o fraudulento.
+
+Pedidos y pago
+
+- Cada local fija sus precios, calidades y existencias. Un pedido es de un solo mercado.
+- Antes de confirmar verás el total con el costo de envío.
+- Pagas en efectivo al recibir o por transferencia. Con transferencia tu pedido se prepara cuando confirmamos el depósito; si no avisas que pagaste en 30 minutos, se cancela. Si ya pagaste y algo no se puede surtir o el pedido se cancela, te devolvemos la diferencia por transferencia.
+- Entrega tu código solo cuando tengas el pedido en tus manos.
+- Si algo llega mal o no llega, escríbenos a cordovah.aaron@gmail.com.
+
+Puntos y premios
+
+Cada local decide sus premios y puede cambiarlos. Los puntos no se cambian por dinero.
+
+Uso permitido
+
+No intentes acceder a cuentas o datos ajenos, hacer pedidos falsos ni afectar el funcionamiento del servicio.
+
+Responsabilidad y ley aplicable
+
+El servicio puede tener interrupciones. Nada de estos términos limita los derechos que te da la Ley Federal de Protección al Consumidor. Se aplican las leyes de México.
+
+Tus datos
+
+Se tratan conforme al aviso de privacidad.

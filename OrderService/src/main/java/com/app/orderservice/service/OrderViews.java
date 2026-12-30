@@ -23,12 +23,13 @@ public class OrderViews {
         return new Responses.Order(order.id(), order.marketId(), order.status(), order.deliveryAddress(),
                 owner ? order.deliveryCode() : null, order.deliveryFee(), order.discount(), order.total(),
                 order.cancelReason(), order.decisionPending(), order.createdAt(), parts, order.deliveryLatitude(),
-                order.deliveryLongitude());
+                order.deliveryLongitude(), order.paymentMethod(), order.paymentReportedAt() != null,
+                order.paidAt() != null, order.paidAmount());
     }
 
     Responses.StallOrder forStall(Part part) {
         var order = orders.find(part.orderId()).orElseThrow();
         return new Responses.StallOrder(part.id(), order.id(), part.status(), order.status(), order.createdAt(),
-                orders.items(part.id()));
+                orders.items(part.id()), order.paymentMethod());
     }
 }
