@@ -26,7 +26,7 @@ public class RegistrationService {
     private static final int maxPerDay = 100;
     private static final int maxPerMailboxPerDay = 3;
     /** Versión vigente del aviso de privacidad y los términos; la web publica el texto con esta misma fecha. */
-    private static final String termsVersion = "2026-12-30";
+    private static final String termsVersion = "2026-12-31";
 
     private final AccountRepository accounts;
     private final TemporaryStore store;

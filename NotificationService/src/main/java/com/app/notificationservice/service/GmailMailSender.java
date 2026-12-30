@@ -68,7 +68,7 @@ public class GmailMailSender implements MailSender {
     private String encode(String to, String subject, String html) {
         try {
             var message = new MimeMessage(Session.getInstance(new Properties()));
-            var helper = new MimeMessageHelper(message, "UTF-8");
+            var helper = new MimeMessageHelper(message, true, "UTF-8");
             helper.setFrom(properties.mailFrom());
             try {
                 helper.setTo(to);
@@ -76,7 +76,7 @@ public class GmailMailSender implements MailSender {
                 throw new RejectedRecipientException(invalid);
             }
             helper.setSubject(subject);
-            helper.setText(html, true);
+            MailContent.fill(helper, html);
             message.saveChanges();
             var bytes = new ByteArrayOutputStream();
             message.writeTo(bytes);

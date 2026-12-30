@@ -1,0 +1,19 @@
+package com.app.notificationservice.service;
+
+import jakarta.mail.MessagingException;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.mail.javamail.MimeMessageHelper;
+
+/** El cuerpo del correo con el logo adjunto: no depende de que la web esté despierta. */
+final class MailContent {
+
+    static final String logoId = "logo";
+
+    private MailContent() {
+    }
+
+    static void fill(MimeMessageHelper helper, String html) throws MessagingException {
+        helper.setText(html, true);
+        helper.addInline(logoId, new ClassPathResource("mail/Logo.png"), "image/png");
+    }
+}
