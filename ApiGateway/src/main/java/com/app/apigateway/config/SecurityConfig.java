@@ -50,7 +50,8 @@ public class SecurityConfig {
                                 "/api/v1/products", "/api/v1/products/**", "/api/v1/media/**",
                                 "/api/v1/orders", "/api/v1/orders/**", "/api/v1/stall-orders",
                                 "/api/v1/stall-orders/**", "/api/v1/deliveries/**",
-                                "/api/v1/rewards/**", "/api/v1/audit")
+                                "/api/v1/rewards/**", "/api/v1/audit", "/api/v1/payment-account",
+                                "/api/v1/settlements", "/api/v1/settlements/**")
                         .permitAll()
                         .anyRequest().denyAll())
                 .exceptionHandling(errors -> errors

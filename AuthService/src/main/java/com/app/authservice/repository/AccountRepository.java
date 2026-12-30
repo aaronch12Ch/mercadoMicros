@@ -47,6 +47,12 @@ public class AccountRepository {
         return id;
     }
 
+    public void recordConsent(long userId, String email, String version, String ip, Instant at) {
+        jdbc.sql("INSERT INTO consents (user_id, email, version, ip, accepted_at) VALUES (?, ?, ?, ?, ?)")
+                .params(userId, email, version, ip.length() > 45 ? ip.substring(0, 45) : ip, Timestamp.from(at))
+                .update();
+    }
+
     public void replacePending(long id, String name, String phone, String passwordHash) {
         jdbc.sql("UPDATE users SET name = ?, phone = ?, password_hash = ? WHERE id = ? AND NOT enabled")
                 .params(name, phone, passwordHash, id).update();

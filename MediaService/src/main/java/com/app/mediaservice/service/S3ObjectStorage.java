@@ -24,6 +24,11 @@ public class S3ObjectStorage implements ObjectStorage {
     }
 
     @Override
+    public byte[] get(String key) {
+        return client.getObjectAsBytes(request -> request.bucket(bucket).key(key)).asByteArray();
+    }
+
+    @Override
     public void delete(String key) {
         client.deleteObject(request -> request.bucket(bucket).key(key));
     }

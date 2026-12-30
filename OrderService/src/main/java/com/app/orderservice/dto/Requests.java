@@ -1,5 +1,6 @@
 package com.app.orderservice.dto;
 
+import com.app.orderservice.model.PaymentMethod;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.DecimalMax;
@@ -27,7 +28,8 @@ public final class Requests {
             Long rewardId,
             @DecimalMin("-90") @DecimalMax("90") Double latitude,
             @DecimalMin("-180") @DecimalMax("180") Double longitude,
-            BigDecimal expectedDeliveryFee) {
+            BigDecimal expectedDeliveryFee,
+            PaymentMethod paymentMethod) {
 
         @AssertTrue(message = "El punto de entrega está incompleto.")
         public boolean isPointComplete() {
@@ -42,6 +44,17 @@ public final class Requests {
             @DecimalMax(value = "999", message = "Máximo 999.")
             @Digits(integer = 3, fraction = 3, message = "Usa como máximo tres decimales.") BigDecimal quantity,
             @NotNull BigDecimal expectedPrice) {
+    }
+
+    public record Account(
+            @NotBlank(message = "Escribe la CLABE.") String clabe,
+            @NotBlank(message = "Escribe el banco.") @Size(max = 60) String bank,
+            @NotBlank(message = "Escribe el titular.") @Size(max = 120) String holder) {
+    }
+
+    public record Amount(
+            @NotNull(message = "Escribe el monto.") @DecimalMin("0") @DecimalMax("99999")
+            @Digits(integer = 5, fraction = 2) BigDecimal amount) {
     }
 
     public record Reason(@NotBlank(message = "Escribe el motivo.") @Size(max = 255) String reason) {

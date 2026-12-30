@@ -32,10 +32,10 @@ public final class CourierViews {
     }
 
     public record Delivery(long orderId, long marketId, OrderStatus status, String address, BigDecimal deliveryFee,
-            BigDecimal total, List<Stop> stops, Double latitude, Double longitude) {
+            BigDecimal total, List<Stop> stops, Double latitude, Double longitude, boolean prepaid) {
     }
 
-    /** amount es lo que el repartidor paga en ese local. */
+    /** amount es lo que el repartidor paga en ese local; si prepaid, no paga ni cobra nada. */
     public record Stop(long stallId, BigDecimal amount, List<Item> items) {
     }
 

@@ -49,6 +49,7 @@ public class SecurityConfig {
                         .requestMatchers("/internal/**").hasRole("SERVICE")
                         .requestMatchers("/api/v1/stalls/mine").hasRole("WORKER")
                         .requestMatchers("/api/v1/stalls/*/members", "/api/v1/stalls/*/members/*").hasRole("ADMIN")
+                        .requestMatchers("/api/v1/stalls/*/authorization").hasRole("ADMIN")
                         .requestMatchers("/api/v1/stalls/*/open").hasAnyRole("ADMIN", "WORKER")
                         .requestMatchers(HttpMethod.GET, "/api/v1/zones", "/api/v1/markets", "/api/v1/markets/*",
                                 "/api/v1/stalls", "/api/v1/stalls/*")

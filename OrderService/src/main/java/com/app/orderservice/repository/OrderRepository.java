@@ -5,9 +5,11 @@ import com.app.orderservice.model.Order;
 import com.app.orderservice.model.OrderStatus;
 import com.app.orderservice.model.Part;
 import com.app.orderservice.model.PartStatus;
+import com.app.orderservice.model.PaymentMethod;
 import java.math.BigDecimal;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -26,12 +28,12 @@ public class OrderRepository {
     }
 
     public long create(UUID requestId, long clientId, long marketId, String address, String code,
-            BigDecimal fee, BigDecimal total, Double latitude, Double longitude) {
+            BigDecimal fee, BigDecimal total, Double latitude, Double longitude, PaymentMethod method) {
         return jdbc.sql("""
                 INSERT INTO orders (request_id, client_id, market_id, delivery_address, delivery_code,
-                    delivery_fee, total, delivery_latitude, delivery_longitude)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id""")
-                .params(requestId, clientId, marketId, address, code, fee, total, latitude, longitude)
+                    delivery_fee, total, delivery_latitude, delivery_longitude, payment_method)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id""")
+                .params(requestId, clientId, marketId, address, code, fee, total, latitude, longitude, method.name())
                 .query(Long.class).single();
     }
 
@@ -87,7 +89,10 @@ public class OrderRepository {
     }
 
     public List<Part> partsOfStall(long stallId, int page) {
-        return jdbc.sql("SELECT * FROM stall_orders WHERE stall_id = ? ORDER BY id DESC LIMIT ? OFFSET ?")
+        return jdbc.sql("""
+                SELECT s.* FROM stall_orders s JOIN orders o ON o.id = s.order_id
+                WHERE s.stall_id = ? AND (o.payment_method = 'CASH' OR o.paid_at IS NOT NULL)
+                ORDER BY s.id DESC LIMIT ? OFFSET ?""")
                 .params(stallId, pageSize, (long) Math.max(0, page) * pageSize).query(Part.class).list();
     }
 
@@ -117,6 +122,13 @@ public class OrderRepository {
                 row.getString("delivery_code"), row.getBigDecimal("delivery_fee"), row.getBigDecimal("discount"),
                 row.getBigDecimal("total"), row.getString("cancel_reason"), row.getBoolean("decision_pending"),
                 row.getTimestamp("created_at").toInstant(), row.getObject("discount_stall_id", Long.class),
-                row.getObject("delivery_latitude", Double.class), row.getObject("delivery_longitude", Double.class));
+                row.getObject("delivery_latitude", Double.class), row.getObject("delivery_longitude", Double.class),
+                PaymentMethod.valueOf(row.getString("payment_method")), instant(row, "payment_reported_at"),
+                instant(row, "paid_at"), row.getBigDecimal("paid_amount"));
+    }
+
+    private static Instant instant(ResultSet row, String column) throws SQLException {
+        var value = row.getTimestamp(column);
+        return value == null ? null : value.toInstant();
     }
 }

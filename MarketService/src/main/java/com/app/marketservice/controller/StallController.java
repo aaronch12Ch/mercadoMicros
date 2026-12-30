@@ -35,8 +35,9 @@ public class StallController {
     }
 
     @GetMapping
-    List<Stall> list(@RequestParam(required = false) Long marketId, @RequestParam(defaultValue = "0") int page) {
-        return markets.stalls(marketId, page);
+    List<Stall> list(@RequestParam(required = false) Long marketId, @RequestParam(defaultValue = "0") int page,
+            Authentication user) {
+        return markets.stalls(marketId, page, isAdministrator(user));
     }
 
     @GetMapping("/mine")
@@ -75,9 +76,20 @@ public class StallController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void setOpen(@PathVariable long id, @Valid @RequestBody Requests.Open request,
             @AuthenticationPrincipal Jwt token, Authentication authentication) {
-        boolean administrator = authentication.getAuthorities().stream()
+        stalls.setOpen(id, request.open(), Long.parseLong(token.getSubject()), isAdministrator(authentication));
+    }
+
+    /** Se llama cuando ya se subió la carta firmada del local. */
+    @PutMapping("/{id}/authorization")
+    @PreAuthorize("hasRole('ADMIN')")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void authorize(@PathVariable long id) {
+        stalls.authorize(id);
+    }
+
+    private static boolean isAdministrator(Authentication user) {
+        return user != null && user.getAuthorities().stream()
                 .anyMatch(authority -> "ROLE_ADMIN".equals(authority.getAuthority()));
-        stalls.setOpen(id, request.open(), Long.parseLong(token.getSubject()), administrator);
     }
 
     @GetMapping("/{id}/members")

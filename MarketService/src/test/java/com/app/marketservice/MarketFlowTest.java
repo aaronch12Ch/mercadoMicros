@@ -299,6 +299,20 @@ class MarketFlowTest {
         }
     }
 
+    @Test
+    void aNewStallIsHiddenFromClientsUntilItIsAuthorized() throws Exception {
+        var market = createMarket();
+        var stall = createStall(market, "1");
+        var list = "/api/v1/stalls?marketId=" + market;
+        assertThat(send("GET", list, null, null).body()).isEqualTo("[]");
+        assertThat(send("GET", list, null, admin()).body()).contains("\"authorized\":false");
+
+        var authorization = "/api/v1/stalls/" + stall + "/authorization";
+        assertThat(send("PUT", authorization, null, token(2, "WORKER")).statusCode()).isEqualTo(403);
+        assertThat(send("PUT", authorization, null, admin()).statusCode()).isEqualTo(204);
+        assertThat(send("GET", list, null, null).body()).contains("\"authorized\":true");
+    }
+
     private long createMarket() throws Exception {
         var zone = send("POST", "/api/v1/zones", "{\"name\":\"Centro\",\"deliveryFee\":25}", admin());
         assertThat(zone.statusCode()).isEqualTo(201);

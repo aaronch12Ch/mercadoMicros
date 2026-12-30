@@ -18,7 +18,9 @@ public final class Requests {
             @Size(max = 254, message = "Máximo 254 caracteres.") String email,
             @NotBlank(message = "Escribe tu teléfono.")
             @Pattern(regexp = "\\+?[0-9]{10,15}", message = "Escribe de 10 a 15 dígitos.") String phone,
-            @NotBlank(message = "Escribe una contraseña.") String password) {
+            @NotBlank(message = "Escribe una contraseña.") String password,
+            @NotBlank(message = "Acepta el aviso de privacidad y los términos.") @Size(max = 20)
+            String acceptedTerms) {
     }
 
     public record Activate(@NotBlank @Size(max = 100) String token, @Size(max = 200) String password) {

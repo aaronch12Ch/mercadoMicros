@@ -75,6 +75,11 @@ class MediaFlowTest {
                 }
 
                 @Override
+                public byte[] get(String key) {
+                    return stored.get(key);
+                }
+
+                @Override
                 public void delete(String key) {
                     stored.remove(key);
                 }
@@ -132,6 +137,47 @@ class MediaFlowTest {
         used.clear();
         ownersDown = false;
         jdbc.sql("DELETE FROM media_files").update();
+        jdbc.sql("DELETE FROM letters").update();
+    }
+
+    @Test
+    void onlyTheAdministratorUploadsAndReadsStallLetters() throws Exception {
+        var pdf = "%PDF-1.7 carta".getBytes(StandardCharsets.UTF_8);
+        assertThat(letter(pdf, "WORKER").statusCode()).isEqualTo(403);
+        assertThat(letter("hola".getBytes(StandardCharsets.UTF_8), "ADMIN").statusCode()).isEqualTo(400);
+        assertThat(letter(pdf, "ADMIN").statusCode()).isEqualTo(204);
+        assertThat(stored.keySet()).singleElement().asString().startsWith("documents/letters/STALL/7/");
+
+        var id = jdbc.sql("SELECT id FROM letters").query(Long.class).single();
+        assertThat(read("/api/v1/media/letters", "ADMIN").body()).contains("\"ownerType\":\"STALL\"", "\"ownerId\":7", "Ana Ruiz");
+        assertThat(read("/api/v1/media/letters", "WORKER").statusCode()).isEqualTo(403);
+        assertThat(read("/api/v1/media/letters/" + id + "/file", "ADMIN").body()).isEqualTo("%PDF-1.7 carta");
+        assertThat(read("/api/v1/media/letters/" + id + "/file", null).statusCode()).isEqualTo(401);
+    }
+
+    private HttpResponse<String> read(String path, String role) throws Exception {
+        var request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path));
+        if (role != null) {
+            request.header("Authorization", "Bearer " + TestSupport.token(1, role));
+        }
+        return HttpClient.newHttpClient().send(request.build(), HttpResponse.BodyHandlers.ofString());
+    }
+
+    private HttpResponse<String> letter(byte[] content, String role) throws Exception {
+        var body = new ByteArrayOutputStream();
+        for (var field : new String[][] {{"ownerType", "STALL"}, {"ownerId", "7"}, {"signer", "Ana Ruiz"}, {"signedOn", "2026-01-15"}}) {
+            body.write(("--edge\r\nContent-Disposition: form-data; name=\"" + field[0] + "\"\r\n\r\n" + field[1]
+                    + "\r\n").getBytes(StandardCharsets.UTF_8));
+        }
+        body.write(("--edge\r\nContent-Disposition: form-data; name=\"file\"; filename=\"c.pdf\""
+                + "\r\nContent-Type: application/pdf\r\n\r\n").getBytes(StandardCharsets.UTF_8));
+        body.write(content);
+        body.write("\r\n--edge--\r\n".getBytes(StandardCharsets.UTF_8));
+        var request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/v1/media/letters"))
+                .header("Content-Type", "multipart/form-data; boundary=edge")
+                .header("Authorization", "Bearer " + TestSupport.token(1, role))
+                .POST(HttpRequest.BodyPublishers.ofByteArray(body.toByteArray()));
+        return HttpClient.newHttpClient().send(request.build(), HttpResponse.BodyHandlers.ofString());
     }
 
     @Test

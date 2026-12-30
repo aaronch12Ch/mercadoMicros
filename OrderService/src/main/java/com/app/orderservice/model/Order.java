@@ -6,5 +6,11 @@ import java.time.Instant;
 public record Order(long id, long clientId, long marketId, OrderStatus status, String deliveryAddress,
         String deliveryCode, BigDecimal deliveryFee, BigDecimal discount, BigDecimal total, String cancelReason,
         boolean decisionPending, Instant createdAt, Long discountStallId, Double deliveryLatitude,
-        Double deliveryLongitude) {
+        Double deliveryLongitude, PaymentMethod paymentMethod, Instant paymentReportedAt, Instant paidAt,
+        BigDecimal paidAmount) {
+
+    /** Un pedido por transferencia no llega a los locales mientras no se confirme el pago. */
+    public boolean awaitingPayment() {
+        return paymentMethod == PaymentMethod.TRANSFER && paidAt == null;
+    }
 }

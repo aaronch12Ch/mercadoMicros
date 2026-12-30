@@ -44,3 +44,6 @@ app:
   notification-url: ${NOTIFICATION_URL:}
   service-secret: ${SERVICE_CLIENT_SECRET:}
   gateway-secret: ${GATEWAY_SECRET:}
+  bucket: ${S3_BUCKET:}
+  region: ${AWS_REGION:}
+  s3-endpoint: ${S3_ENDPOINT:}

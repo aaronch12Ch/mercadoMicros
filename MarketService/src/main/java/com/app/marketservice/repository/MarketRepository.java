@@ -87,11 +87,12 @@ public class MarketRepository {
         return jdbc.sql("DELETE FROM markets WHERE id = ?").param(id).update() == 1;
     }
 
-    public List<Stall> stalls(Long marketId, int page) {
+    public List<Stall> stalls(Long marketId, int page, boolean includeHidden) {
         return jdbc.sql("""
-                SELECT * FROM stalls WHERE CAST(:market AS BIGINT) IS NULL OR market_id = :market
+                SELECT * FROM stalls
+                WHERE (CAST(:market AS BIGINT) IS NULL OR market_id = :market) AND (:all OR authorized)
                 ORDER BY id LIMIT :size OFFSET :offset""")
-                .param("market", marketId).param("size", pageSize).param("offset", offset(page))
+                .param("all", includeHidden).param("market", marketId).param("size", pageSize).param("offset", offset(page))
                 .query(Stall.class).list();
     }
 
@@ -122,6 +123,10 @@ public class MarketRepository {
     // Abrir o cerrar no cambia la versión: no debe estorbar a quien edita los datos.
     public void setOpen(long id, boolean open) {
         jdbc.sql("UPDATE stalls SET open = ? WHERE id = ?").params(open, id).update();
+    }
+
+    public void authorize(long id) {
+        jdbc.sql("UPDATE stalls SET authorized = TRUE WHERE id = ?").param(id).update();
     }
 
     public boolean deleteStall(long id) {
@@ -160,7 +165,7 @@ public class MarketRepository {
     }
 
     public List<StallState> stallStates(long marketId) {
-        return jdbc.sql("SELECT id, open FROM stalls WHERE market_id = ?")
+        return jdbc.sql("SELECT id, open AND authorized AS open FROM stalls WHERE market_id = ?")
                 .param(marketId).query(StallState.class).list();
     }
 

@@ -118,7 +118,7 @@ public class DeliveryService {
         return new Responses.Current(delivery.orderId(), delivery.status(),
                 market.map(Markets.Market::name).orElse(""), market.map(Markets.Market::address).orElse(""),
                 delivery.address(), delivery.deliveryFee(), delivery.total(), stops, delivery.latitude(),
-                delivery.longitude());
+                delivery.longitude(), Boolean.TRUE.equals(delivery.prepaid()));
     }
 
     private static boolean active(Orders.Tracking order) {

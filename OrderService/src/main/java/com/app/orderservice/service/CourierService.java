@@ -7,6 +7,7 @@ import com.app.orderservice.model.Assignment;
 import com.app.orderservice.model.Item;
 import com.app.orderservice.model.Order;
 import com.app.orderservice.model.OrderStatus;
+import com.app.orderservice.model.PaymentMethod;
 import com.app.orderservice.model.PartStatus;
 import com.app.orderservice.repository.CourierRepository;
 import com.app.orderservice.repository.OrderRepository;
@@ -148,7 +149,8 @@ public class CourierService {
                 })
                 .toList();
         return new CourierViews.Delivery(order.id(), order.marketId(), order.status(), order.deliveryAddress(),
-                order.deliveryFee(), order.total(), stops, order.deliveryLatitude(), order.deliveryLongitude());
+                order.deliveryFee(), order.total(), stops, order.deliveryLatitude(), order.deliveryLongitude(),
+                order.paymentMethod() == PaymentMethod.TRANSFER);
     }
 
     // Un pedido de otro repartidor se responde como si no existiera.
