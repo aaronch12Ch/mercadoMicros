@@ -1,9 +1,15 @@
 package com.app.authservice;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.when;
 
 import com.app.authservice.exception.ApiException;
 import com.app.authservice.repository.AccountRepository;
+import com.app.authservice.service.ConsentArchive;
+import com.app.authservice.service.ConsentStorage;
 import com.app.authservice.service.Notifier;
 import io.zonky.test.db.postgres.embedded.EmbeddedPostgres;
 import java.io.IOException;
@@ -19,9 +25,10 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -33,6 +40,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "spring.profiles.active=test", "spring.main.allow-bean-definition-overriding=true", "JWT_ISSUER=test-issuer", "JWT_AUDIENCE=test-audience",
@@ -111,6 +120,12 @@ class AuthFlowTest {
     private Mailbox mailbox;
     @Autowired
     private JdbcClient jdbc;
+
+    @MockitoBean
+    private ConsentStorage consentStorage;
+
+    @Autowired
+    private ConsentArchive consentArchive;
     @Value("${local.server.port}")
     private int port;
 
@@ -121,6 +136,7 @@ class AuthFlowTest {
         mailbox.failing = false;
         mailbox.sentInsideTransaction = false;
         jdbc.sql("DELETE FROM users WHERE email <> 'admin@example.test'").update();
+        jdbc.sql("DELETE FROM consents").update();
     }
 
     @Test
@@ -145,6 +161,48 @@ class AuthFlowTest {
 
         var session = signIn("ana@example.test", password);
         assertThat(session).contains("\"expiresInSeconds\":630", "\"renewalsLeft\":2", "CLIENT");
+    }
+
+    @Test
+    void keepsProofOfWhoAcceptedTheTerms() throws Exception {
+        register("ana@example.test");
+        register("ana@example.test");
+
+        var proof = jdbc.sql("SELECT email, version, ip, accepted_at IS NOT NULL AS dated FROM consents").query()
+                .listOfRows();
+        assertThat(proof).hasSize(1);
+        assertThat(proof.get(0)).containsEntry("email", "ana@example.test").containsEntry("version", "2026-12-29")
+                .containsEntry("dated", true);
+        assertThat((String) proof.get(0).get("ip")).isNotBlank();
+    }
+
+    @Test
+    void savesOneFilePerAcceptanceAndRetriesWhenStorageFails() throws Exception {
+        when(consentStorage.enabled()).thenReturn(true);
+        doThrow(new IllegalStateException()).doNothing().when(consentStorage).put(anyString(), anyString());
+        register("ana@example.test");
+
+        consentArchive.archivePending();
+        consentArchive.archivePending();
+        consentArchive.archivePending();
+
+        var content = ArgumentCaptor.forClass(String.class);
+        var key = ArgumentCaptor.forClass(String.class);
+        Mockito.verify(consentStorage, times(2)).put(key.capture(), content.capture());
+        assertThat(key.getValue()).startsWith("consents/2026-12-29/").doesNotContain("ana");
+        assertThat(content.getValue()).contains("Correo: ana@example.test", "Dirección IP:", "Aviso de privacidad",
+                "Términos de uso");
+    }
+
+    @Test
+    void doesNotRegisterWithoutAcceptingTheCurrentTerms() throws Exception {
+        var body = """
+                {"name":"Ana","email":"ana@example.test","phone":"5512345678","password":"%s"%s}""";
+        for (var accepted : new String[] {"", ",\"acceptedTerms\":\"2000-01-01\""}) {
+            var response = send("POST", "/api/v1/auth/register", body.formatted(password, accepted), null);
+            assertThat(response.statusCode()).isEqualTo(400);
+        }
+        assertThat(jdbc.sql("SELECT count(*) FROM users").query(Integer.class).single()).isEqualTo(1);
     }
 
     @Test
@@ -503,7 +561,8 @@ class AuthFlowTest {
 
     private HttpResponse<String> register(String email, String secret) throws Exception {
         var body = """
-                {"name":"Ana","email":"%s","phone":"5512345678","password":"%s"}""".formatted(email, secret);
+                {"name":"Ana","email":"%s","phone":"5512345678","password":"%s","acceptedTerms":"2026-12-29"}"""
+                .formatted(email, secret);
         return send("POST", "/api/v1/auth/register", body, null);
     }
 

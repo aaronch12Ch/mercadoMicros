@@ -25,6 +25,8 @@ public class RegistrationService {
     private static final int maxPerAddressPerHour = 10;
     private static final int maxPerDay = 100;
     private static final int maxPerMailboxPerDay = 3;
+    /** Versión vigente del aviso de privacidad y los términos; la web publica el texto con esta misma fecha. */
+    private static final String termsVersion = "2026-12-29";
 
     private final AccountRepository accounts;
     private final TemporaryStore store;
@@ -51,6 +53,10 @@ public class RegistrationService {
      */
     public void register(Requests.Register request, String address) {
         Passwords.check(request.password());
+        if (!termsVersion.equals(request.acceptedTerms())) {
+            throw new ApiException(HttpStatus.BAD_REQUEST,
+                    "El aviso de privacidad y los términos cambiaron. Recarga la página.");
+        }
         var email = Passwords.normalizeEmail(request.email());
         var name = request.name().strip();
         // Se cuenta antes de buscar la cuenta, para que el límite no delate qué correos existen.
@@ -58,7 +64,7 @@ public class RegistrationService {
         limit("registrations:mailbox:" + mailbox(email), maxPerMailboxPerDay, Duration.ofDays(1));
         limit("registrations:all", maxPerDay, Duration.ofDays(1));
         var hash = encoder.encode(request.password());
-        var pending = transaction.execute(status -> save(request, email, name, hash));
+        var pending = transaction.execute(status -> save(request, email, name, hash, address));
         if (pending == null) {
             return;
         }
@@ -72,7 +78,7 @@ public class RegistrationService {
         log.info("event=registration email={}", Passwords.mask(email));
     }
 
-    private Pending save(Requests.Register request, String email, String name, String hash) {
+    private Pending save(Requests.Register request, String email, String name, String hash, String address) {
         var existing = accounts.findByEmail(email);
         long id;
         if (existing.isEmpty()) {
@@ -87,6 +93,7 @@ public class RegistrationService {
             id = account.id();
             accounts.replacePending(id, name, request.phone(), hash);
         }
+        accounts.recordConsent(id, email, request.acceptedTerms(), address, clock.instant());
         return new Pending(id, existing.isEmpty(), links.save(id, LinkPurpose.CONFIRMATION));
     }
 

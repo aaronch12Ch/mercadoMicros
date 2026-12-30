@@ -54,6 +54,19 @@ Cada servicio usa `jdbc:postgresql://<host>/<base>?sslmode=require`. Las tablas 
 
 La dirección de las imágenes es `https://<bucket>.s3.<region>.amazonaws.com`.
 
+### Pruebas de aceptación del aviso de privacidad
+
+AuthService guarda un archivo por aceptación en el mismo bucket, carpeta `consents/`. **Esa carpeta no debe ser
+pública**: la política del paso 2 solo abre `images/*`, no la amplíes.
+
+1. Crea otro usuario de IAM que solo tenga `s3:PutObject` sobre `arn:aws:s3:::<bucket>/consents/*`.
+2. En `mercado-auth-service` pon `S3_BUCKET`, `AWS_REGION`, `AWS_ACCESS_KEY_ID` y `AWS_SECRET_ACCESS_KEY` (las de ese
+   usuario).
+3. Para auditar, descarga los archivos desde la consola de AWS. Activar el versionado del bucket conserva copias si
+   alguien sobrescribe o borra.
+
+Sin esas variables el registro funciona igual y las aceptaciones esperan en la tabla `consents` hasta que las pongas.
+
 ## 5. Correo (Gmail)
 
 1. En Google Cloud, activa *Gmail API* y configura la pantalla de consentimiento.
