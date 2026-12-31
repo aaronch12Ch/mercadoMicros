@@ -1,0 +1,134 @@
+"""Crea los usuarios y datos de prueba del ambiente qa. Se puede correr varias veces.
+
+Solo habla con la copia local (localhost): no puede tocar la app publicada.
+La contraseña es la de mentira que ya trae compose.yml.
+"""
+import json
+import re
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+import uuid
+
+API = 'http://localhost:18080/api/v1'
+MAIL = 'http://localhost:8025/api/v1'
+PASSWORD = 'local-only-password'
+TERMS = '2026-12-31'
+ADMIN, WORKER, COURIER, CLIENT = (f'{name}@example.test' for name in ('admin', 'local', 'repartidor', 'cliente'))
+MARKET = 'Mercado QA'
+
+
+def send(method, url, body=None, token=None, raw=None, kind='application/json'):
+    data = raw if raw is not None else (None if body is None else json.dumps(body).encode())
+    request = urllib.request.Request(url, data=data, method=method)
+    if data is not None:
+        request.add_header('Content-Type', kind)
+    if token:
+        request.add_header('Authorization', 'Bearer ' + token)
+    try:
+        with urllib.request.urlopen(request, timeout=60) as response:
+            payload = response.read()
+    except urllib.error.HTTPError as error:
+        raise RuntimeError(f'{method} {url}: {error.code} {error.read()[:300]!r}') from None
+    return json.loads(payload) if payload[:1] in (b'{', b'[') else None
+
+
+def api(method, path, **options):
+    return send(method, API + path, **options)
+
+
+def mailbox(address):
+    return MAIL + '/search?query=' + urllib.parse.quote(f'to:{address}')
+
+
+def last_mail(address):
+    for _ in range(40):
+        found = send('GET', mailbox(address))['messages']
+        if found:
+            return send('GET', f"{MAIL}/message/{found[0]['ID']}")
+        time.sleep(1)
+    raise RuntimeError('No llegó el correo a ' + address)
+
+
+def link_token(address):
+    return re.search(r'href="[^"]*#([^"]+)"', last_mail(address)['HTML']).group(1)
+
+
+def login(address):
+    send('DELETE', mailbox(address))
+    challenge = api('POST', '/auth/login', body={'email': address, 'password': PASSWORD})
+    code = re.search(r'\b\d{6}\b', last_mail(address)['Text']).group(0)
+    return api('POST', '/auth/login/verify', body={'challengeId': challenge['challengeId'], 'code': code})['token']
+
+
+def listed(data):
+    return data['content'] if isinstance(data, dict) else data
+
+
+def find(items, **wanted):
+    return next((item for item in items if all(item.get(key) == value for key, value in wanted.items())), None)
+
+
+def upload_letter(token, stall_id):
+    mark = uuid.uuid4().hex
+    fields = {'ownerType': 'STALL', 'ownerId': stall_id, 'signer': 'Persona de Prueba', 'signedOn': TERMS}
+    body = ''.join(f'--{mark}\r\nContent-Disposition: form-data; name="{key}"\r\n\r\n{value}\r\n' for key, value in fields.items())
+    body += f'--{mark}\r\nContent-Disposition: form-data; name="file"; filename="carta.pdf"\r\n\r\n%PDF-1.4\r\n--{mark}--\r\n'
+    api('POST', '/media/letters', token=token, raw=body.encode(), kind=f'multipart/form-data; boundary={mark}')
+
+
+def account(admin, address, name, role):
+    user = find(listed(api('GET', '/users', token=admin)), email=address)
+    if user is None:
+        api('POST', '/users', token=admin, body={'name': name, 'email': address, 'role': role})
+        api('POST', '/auth/activate', body={'token': link_token(address), 'password': PASSWORD})
+        user = find(listed(api('GET', '/users', token=admin)), email=address)
+    return user
+
+
+def main():
+    admin = login(ADMIN)
+    worker = account(admin, WORKER, 'Local QA', 'WORKER')
+    account(admin, COURIER, 'Repartidor QA', 'COURIER')
+    if find(listed(api('GET', '/users', token=admin)), email=CLIENT) is None:
+        api('POST', '/auth/register', body={'name': 'Cliente QA', 'email': CLIENT, 'phone': '5500000000',
+                                            'password': PASSWORD, 'acceptedTerms': TERMS})
+        api('POST', '/auth/activate', body={'token': link_token(CLIENT)})
+
+    zone = find(listed(api('GET', '/zones')), name='Zona QA') or api(
+        'POST', '/zones', token=admin, body={'name': 'Zona QA', 'deliveryFee': 25})
+    market = find(listed(api('GET', '/markets')), name=MARKET) or api('POST', '/markets', token=admin, body={
+        'zoneId': zone['id'], 'name': MARKET, 'address': 'Calle de Prueba 1',
+        'latitude': 19.39, 'longitude': -99.09, 'photos': []})
+    stall = find(listed(api('GET', f"/stalls?marketId={market['id']}", token=admin)), name='Frutas QA')
+    if stall is None:
+        stall = api('POST', '/stalls', token=admin, body={'marketId': market['id'], 'name': 'Frutas QA', 'number': '1'})
+        upload_letter(admin, stall['id'])
+        api('PUT', f"/stalls/{stall['id']}/authorization", token=admin)
+    if worker['id'] not in api('GET', f"/stalls/{stall['id']}/members", token=admin):
+        api('POST', f"/stalls/{stall['id']}/members", token=admin, body={'userId': worker['id']})
+
+    category = find(listed(api('GET', '/categories')), name='Frutas QA') or api(
+        'POST', '/categories', token=admin, body={'name': 'Frutas QA'})
+    product = find(listed(api('GET', '/products')), name='Manzana QA') or api(
+        'POST', '/products', token=admin, body={'categoryId': category['id'], 'name': 'Manzana QA', 'unit': 'KILOGRAM'})
+    local = login(WORKER)
+    if not listed(api('GET', f"/stalls/{stall['id']}/products")):
+        api('POST', f"/stalls/{stall['id']}/products", token=local,
+            body={'productId': product['id'], 'quality': 'FIRST', 'price': 40, 'available': True})
+    api('PUT', f"/stalls/{stall['id']}/open", token=local, body={'open': True})
+    api('PUT', f"/stalls/{stall['id']}/reward-program", token=local, body={'pesosPerPoint': 10, 'active': True})
+    api('PUT', '/payment-account', token=admin,
+        body={'clabe': '002010077777777771', 'bank': 'Banco de prueba', 'holder': 'Titular de prueba'})
+
+    courier = login(COURIER)
+    api('PUT', '/deliveries/availability', token=courier, body={'available': True, 'zoneId': zone['id']})
+    for address in (ADMIN, WORKER, COURIER, CLIENT):
+        login(address)
+        send('DELETE', mailbox(address))
+        print('Entra bien:', address)
+
+
+if __name__ == '__main__':
+    main()

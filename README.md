@@ -16,6 +16,27 @@ docker compose --profile apps up -d --build
 
 La primera orden levanta PostgreSQL, MongoDB, Redis, RabbitMQ, correo y S3 simulados. La segunda, además, los microservicios.
 
+## Pruebas en la rama qa
+
+Todo cambio se prueba primero en `qa` y, cuando funciona, pasa a `main` con un pull request. Render solo publica `main`.
+
+```bash
+git switch qa
+docker compose -f compose.yml -f ComposeQa.yml --profile apps up -d --build
+python tools/SeedQa.py
+```
+
+La web (también en su rama `qa`) se levanta con `API_URL=http://localhost:18080`. Los códigos de acceso llegan a `http://localhost:8025`.
+
+| Usuario de prueba | Tipo |
+|---|---|
+| `admin@example.test` | Administrador |
+| `local@example.test` | Trabajador del local |
+| `repartidor@example.test` | Repartidor |
+| `cliente@example.test` | Cliente |
+
+La contraseña es la de mentira que trae `compose.yml`. Estos usuarios solo existen en tu PC.
+
 ## Acceso
 
 Todo entra por ApiGateway (`http://localhost:8080`). Los correos de prueba se ven en `http://localhost:8025`.
