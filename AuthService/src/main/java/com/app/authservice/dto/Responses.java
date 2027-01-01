@@ -1,5 +1,6 @@
 package com.app.authservice.dto;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import java.time.Instant;
 import java.util.List;
 
@@ -15,7 +16,26 @@ public final class Responses {
             boolean invitationPending, boolean main) {
     }
 
-    public record Challenge(String challengeId) {
+    /** Respuesta al entrar: falta el código, o la sesión ya abierta, o hay que quitar un teléfono. */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record Access(String challengeId, String token, Instant expiresAt, Long expiresInSeconds,
+            Integer renewalsLeft, List<String> roles, String deviceToken, List<Device> devices) {
+
+        public static Access challenge(String challengeId) {
+            return new Access(challengeId, null, null, null, null, null, null, null);
+        }
+
+        public static Access open(Session session, String deviceToken) {
+            return new Access(null, session.token(), session.expiresAt(), session.expiresInSeconds(),
+                    session.renewalsLeft(), session.roles(), deviceToken, null);
+        }
+
+        public static Access full(List<Device> devices) {
+            return new Access(null, null, null, null, null, null, null, devices);
+        }
+    }
+
+    public record Device(long id, String name, Instant lastUsedAt, boolean current) {
     }
 
     public record Session(String token, Instant expiresAt, long expiresInSeconds, int renewalsLeft,
