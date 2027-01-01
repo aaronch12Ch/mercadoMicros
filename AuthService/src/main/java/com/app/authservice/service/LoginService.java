@@ -7,6 +7,7 @@ import com.app.authservice.model.Account;
 import com.app.authservice.repository.AccountRepository;
 import com.app.authservice.repository.TemporaryStore;
 import java.time.Duration;
+import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -27,11 +28,13 @@ public class LoginService {
     private final TemporaryStore store;
     private final Notifier notifier;
     private final SessionService sessions;
+    private final DeviceService devices;
     private final String decoyHash;
     private final Attempts attempts;
 
     LoginService(AccountRepository accounts, PasswordEncoder encoder, TemporaryStore store, Notifier notifier,
-            SessionService sessions, Attempts attempts) {
+            SessionService sessions, Attempts attempts, DeviceService devices) {
+        this.devices = devices;
         this.attempts = attempts;
         this.accounts = accounts;
         this.encoder = encoder;
@@ -41,7 +44,7 @@ public class LoginService {
         this.decoyHash = encoder.encode(Passwords.randomToken());
     }
 
-    public Responses.Challenge login(Requests.Login request, String address) {
+    public Responses.Access login(Requests.Login request, String address) {
         var email = Passwords.normalizeEmail(request.email());
         var attempt = attempts.start(email, address);
 
@@ -55,16 +58,22 @@ public class LoginService {
         }
         attempts.succeeded(attempt);
 
+        var known = devices.openOnKnown(account, request.deviceToken());
+        if (known.isPresent()) {
+            log.info("event=login_succeeded userId={} address={} knownDevice=true", account.id(), address);
+            return Responses.Access.open(known.get(), null);
+        }
+
         var challengeId = Passwords.randomToken();
         sendCode(account, challengeId);
-        return new Responses.Challenge(challengeId);
+        return Responses.Access.challenge(challengeId);
     }
 
     public void resend(String challengeId) {
         sendCode(accountOf(challengeId), challengeId);
     }
 
-    public Responses.Session verify(Requests.Verify request, String address) {
+    public Responses.Access verify(Requests.Verify request, String address, String deviceName) {
         var challengeId = request.challengeId();
         var account = accountOf(challengeId);
         var codeKey = "code:" + challengeId;
@@ -76,6 +85,11 @@ public class LoginService {
         if (!expected.equals(Passwords.fingerprint(request.code()))) {
             throw new ApiException(HttpStatus.UNAUTHORIZED, "El código no es correcto.");
         }
+        // El código no se gasta: con el mismo se confirma cuál teléfono quitar.
+        var full = devices.blocking(account, request.deviceToken(), request.replaceDeviceId());
+        if (!full.isEmpty()) {
+            return Responses.Access.full(full);
+        }
         // Solo quien logra borrarlo lo usa.
         if (!store.delete(codeKey)) {
             throw expired();
@@ -83,7 +97,11 @@ public class LoginService {
         store.delete("challenge:" + challengeId);
         attempts.reset(account.email(), address);
         log.info("event=login_succeeded userId={} address={}", account.id(), address);
-        return sessions.open(account);
+        var sessionId = UUID.randomUUID().toString();
+        var deviceToken = DeviceService.limited(account)
+                ? devices.register(account, request.deviceToken(), request.replaceDeviceId(), deviceName, sessionId)
+                : null;
+        return Responses.Access.open(sessions.open(account, sessionId), deviceToken);
     }
 
     private void sendCode(Account account, String challengeId) {
