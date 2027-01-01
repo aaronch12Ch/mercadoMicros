@@ -9,6 +9,7 @@ import com.app.authservice.repository.TemporaryStore;
 import com.app.authservice.security.TokenService;
 import java.time.Clock;
 import java.time.Duration;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -36,13 +37,51 @@ public class SessionService {
         this.clock = clock;
     }
 
-    Responses.Session open(Account account) {
-        return open(account, UUID.randomUUID().toString());
+    /** Cada cuenta tiene una sola sesión: desde otro aparato no se entra mientras siga abierta. */
+    void requireFree(Account account, String device) {
+        var active = activeOf(account);
+        if (active.isPresent() && !active.get().device().equals(fingerprint(device))) {
+            var remaining = store.timeToLive(activeKey(account.id()));
+            throw new ApiException(HttpStatus.CONFLICT,
+                    "Sesión activa en otro dispositivo. Ciérrala ahí o espera "
+                            + Math.max(1, remaining.toMinutes()) + " minutos.", remaining);
+        }
     }
 
-    Responses.Session open(Account account, String sessionId) {
+    Responses.Session open(Account account, String sessionId, String device) {
+        requireFree(account, device);
+        // El mismo aparato vuelve a entrar, por ejemplo tras cerrar la app: lo anterior se cierra.
+        activeOf(account).ifPresent(previous -> close(previous.sessionId()));
         int renewals = keepsLongToken(account) ? 0 : shortRenewals;
-        return issue(account, sessionId, renewals);
+        var session = issue(account, sessionId, renewals);
+        store.put(activeKey(account.id()),
+                account.accountVersion() + ":" + sessionId + ":" + fingerprint(device), lifetimeOf(account));
+        return session;
+    }
+
+    private record Active(String sessionId, String device) {
+    }
+
+    // Una sesión cerrada, o anterior a un cambio de contraseña, ya no ocupa la cuenta.
+    private Optional<Active> activeOf(Account account) {
+        return store.get(activeKey(account.id()))
+                .map(value -> value.split(":", -1))
+                .filter(value -> Integer.parseInt(value[0]) == account.accountVersion())
+                .filter(value -> store.get("session:closed:" + value[1]).isEmpty())
+                .map(value -> new Active(value[1], value[2]));
+    }
+
+    private static String activeKey(long userId) {
+        return "session:active:" + userId;
+    }
+
+    // Sin identificador no se puede saber que es el mismo aparato.
+    private static String fingerprint(String device) {
+        return Passwords.fingerprint(device == null ? UUID.randomUUID().toString() : device);
+    }
+
+    private static Duration lifetimeOf(Account account) {
+        return keepsLongToken(account) ? courierLifetime : shortLifetime;
     }
 
     public Responses.Session renew(Jwt current) {
@@ -52,7 +91,11 @@ public class SessionService {
         }
         var account = accounts.findById(Long.parseLong(current.getSubject())).orElseThrow();
         // El token anterior vence solo; la sesión es la misma, así que cerrarla anula todos.
-        return issue(account, current.getClaimAsString("sessionId"), renewals - 1);
+        var sessionId = current.getClaimAsString("sessionId");
+        if (activeOf(account).filter(active -> active.sessionId().equals(sessionId)).isPresent()) {
+            store.expire(activeKey(account.id()), lifetimeOf(account));
+        }
+        return issue(account, sessionId, renewals - 1);
     }
 
     public void close(Jwt current) {
@@ -91,7 +134,7 @@ public class SessionService {
     }
 
     private Responses.Session issue(Account account, String sessionId, int renewals) {
-        var lifetime = keepsLongToken(account) ? courierLifetime : shortLifetime;
+        var lifetime = lifetimeOf(account);
         var expiresAt = clock.instant().plus(lifetime);
         var roles = account.roles().stream().map(Role::name).toList();
         // Los demás servicios leen esta versión para rechazar tokens anulados.

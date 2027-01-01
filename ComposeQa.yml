@@ -1,0 +1,29 @@
+# Ambiente de pruebas (rama qa). Se usa junto con compose.yml:
+#   docker compose -f compose.yml -f ComposeQa.yml --profile apps up -d --build
+#   python tools/SeedQa.py
+# Las bases no se publican en la PC y ApiGateway queda en el puerto 18080,
+# porque Windows suele reservar el 5432 y el 8080.
+# Sus datos van aparte de los de desarrollo.
+name: mercado-qa
+services:
+  api-gateway:
+    ports: !override ["127.0.0.1:18080:8080"]
+  postgres:
+    ports: !reset []
+  mongo:
+    ports: !reset []
+  redis:
+    ports: !reset []
+  rabbitmq:
+    ports: !reset []
+  # Sin esto, el almacén simulado pierde las fotos y cartas al recrearse, pero la base las sigue listando.
+  s3:
+    user: "0:0"
+    environment:
+      COM_ADOBE_TESTING_S3MOCK_STORE_ROOT: /data
+      COM_ADOBE_TESTING_S3MOCK_STORE_RETAINFILESONEXIT: "true"
+    volumes:
+      - s3-data:/data
+
+volumes:
+  s3-data:

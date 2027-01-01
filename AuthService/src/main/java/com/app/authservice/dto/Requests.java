@@ -47,14 +47,16 @@ public final class Requests {
     public record Login(
             @NotBlank(message = "Escribe tu correo.") @Size(max = 254) String email,
             @NotBlank(message = "Escribe tu contraseña.") @Size(max = 200) String password,
-            @Size(max = 100) String deviceToken) {
+            @Size(max = 100) String deviceToken,
+            @Size(max = 100) String deviceId) {
     }
 
     public record Verify(
             @NotBlank @Size(max = 100) String challengeId,
             @NotBlank(message = "Escribe el código.") @Size(max = 6) String code,
             @Size(max = 100) String deviceToken,
-            Long replaceDeviceId) {
+            Long replaceDeviceId,
+            @Size(max = 100) String deviceId) {
     }
 
     public record Resend(@NotBlank @Size(max = 100) String challengeId) {

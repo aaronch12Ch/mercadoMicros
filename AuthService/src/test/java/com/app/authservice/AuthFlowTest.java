@@ -568,7 +568,7 @@ class AuthFlowTest {
 
     private static String credentials(String email, String secret) {
         return """
-                {"email":"%s","password":"%s"}""".formatted(email, secret);
+                {"email":"%s","password":"%s","deviceId":"pruebas"}""".formatted(email, secret);
     }
 
     private HttpResponse<String> login(String email, String secret) throws Exception {
@@ -577,7 +577,7 @@ class AuthFlowTest {
 
     private HttpResponse<String> verify(String challenge, String code) throws Exception {
         var body = """
-                {"challengeId":"%s","code":"%s"}""".formatted(challenge, code);
+                {"challengeId":"%s","code":"%s","deviceId":"pruebas"}""".formatted(challenge, code);
         return send("POST", "/api/v1/auth/login/verify", body, null);
     }
 
@@ -589,41 +589,88 @@ class AuthFlowTest {
 
         var first = signIn("ana@example.test", password);
         var firstPhone = field(first, "deviceToken");
-        var second = field(signIn("ana@example.test", password), "deviceToken");
+        logout(field(first, "token"));
+        var other = signIn("ana@example.test", password);
+        var second = field(other, "deviceToken");
+        logout(field(other, "token"));
 
         // En un teléfono ya confirmado no se pide código.
         var known = withDevice("ana@example.test", firstPhone);
         assertThat(known).contains("\"token\"").doesNotContain("challengeId");
-
-        // El tercero tiene que quitar uno, con el mismo código.
-        var challenge = field(login("ana@example.test", password).body(), "challengeId");
-        var code = mailbox.last();
-        var full = verify(challenge, code).body();
-        assertThat(full).contains("\"devices\"").doesNotContain("\"token\"");
-
         var token = field(known, "token");
         var list = send("GET", "/api/v1/auth/devices", null, token).body();
         assertThat(list).contains("\"current\":true", "\"current\":false");
         var current = Pattern.compile("\"id\":([0-9]+)[^}]*\"current\":true").matcher(list);
         assertThat(current.find()).isTrue();
         var removed = Long.parseLong(current.group(1));
+        logout(token);
 
-        var replaced = send("POST", "/api/v1/auth/login/verify", "{\"challengeId\":\"%s\",\"code\":\"%s\",\"replaceDeviceId\":%d}"
-                .formatted(challenge, code, removed), null).body();
+        // El tercero tiene que quitar uno, con el mismo código.
+        var challenge = field(login("ana@example.test", password).body(), "challengeId");
+        var code = mailbox.last();
+        var full = verify(challenge, code).body();
+        assertThat(full).contains("\"devices\"").doesNotContain("\"token\"");
+        var replaced = send("POST", "/api/v1/auth/login/verify",
+                "{\"challengeId\":\"%s\",\"code\":\"%s\",\"replaceDeviceId\":%d,\"deviceId\":\"pruebas\"}"
+                        .formatted(challenge, code, removed), null).body();
         assertThat(replaced).contains("\"deviceToken\"");
+        logout(field(replaced, "token"));
 
-        // El que se quitó pierde su sesión y vuelve a necesitar código; el otro sigue entrando solo.
-        assertDenied(token, 401);
+        // El que se quitó vuelve a necesitar código; el otro sigue entrando solo.
         assertThat(withDevice("ana@example.test", firstPhone)).contains("challengeId");
-        assertThat(withDevice("ana@example.test", second)).contains("\"token\"");
+        var again = withDevice("ana@example.test", second);
+        assertThat(again).contains("\"token\"");
+
+        // Quitar el teléfono que se está usando cierra su sesión.
+        var signedIn = field(again, "token");
+        var mine = Pattern.compile("\"id\":([0-9]+)[^}]*\"current\":true")
+                .matcher(send("GET", "/api/v1/auth/devices", null, signedIn).body());
+        assertThat(mine.find()).isTrue();
+        assertThat(send("DELETE", "/api/v1/auth/devices/" + mine.group(1), null, signedIn).statusCode()).isEqualTo(204);
+        assertDenied(signedIn, 401);
 
         // A los 30 días se vuelve a pedir el código.
         clock.advance(Duration.ofDays(31));
-        assertThat(withDevice("ana@example.test", second)).contains("challengeId");
+        assertThat(withDevice("ana@example.test", field(replaced, "deviceToken"))).contains("challengeId");
+    }
+
+    @Test
+    void anAccountHasOnlyOneOpenSession() throws Exception {
+        register("ana@example.test");
+        var link = mailbox.last();
+        send("POST", "/api/v1/auth/activate", "{\"token\":\"" + link.substring(link.indexOf('#') + 1) + "\"}", null);
+        var first = field(signIn("ana@example.test", password), "token");
+
+        // Otro aparato no entra, y ni siquiera se le manda código.
+        var sent = mailbox.values.size();
+        var blocked = from("otro", "ana@example.test");
+        assertThat(blocked.statusCode()).isEqualTo(409);
+        assertThat(blocked.body()).contains("Sesión activa");
+        assertThat(mailbox.values).hasSize(sent);
+
+        // El mismo aparato vuelve a entrar y su sesión anterior se cierra.
+        var second = field(signIn("ana@example.test", password), "token");
+        assertThat(renew(first)).isEqualTo(401);
+
+        // Al salir, o al vencer, el otro ya puede.
+        logout(second);
+        assertThat(from("otro", "ana@example.test").statusCode()).isEqualTo(200);
+        signIn("ana@example.test", password);
+        clock.advance(Duration.ofSeconds(631));
+        assertThat(from("otro", "ana@example.test").statusCode()).isEqualTo(200);
+    }
+
+    private HttpResponse<String> from(String device, String email) throws Exception {
+        return send("POST", "/api/v1/auth/login", "{\"email\":\"%s\",\"password\":\"%s\",\"deviceId\":\"%s\"}"
+                .formatted(email, password, device), null);
+    }
+
+    private void logout(String token) throws Exception {
+        assertThat(send("POST", "/api/v1/auth/logout", null, token).statusCode()).isEqualTo(204);
     }
 
     private String withDevice(String email, String device) throws Exception {
-        return send("POST", "/api/v1/auth/login", "{\"email\":\"%s\",\"password\":\"%s\",\"deviceToken\":\"%s\"}"
+        return send("POST", "/api/v1/auth/login", "{\"email\":\"%s\",\"password\":\"%s\",\"deviceToken\":\"%s\",\"deviceId\":\"pruebas\"}"
                 .formatted(email, password, device), null).body();
     }
 
