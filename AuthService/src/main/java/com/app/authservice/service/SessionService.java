@@ -37,8 +37,12 @@ public class SessionService {
     }
 
     Responses.Session open(Account account) {
+        return open(account, UUID.randomUUID().toString());
+    }
+
+    Responses.Session open(Account account, String sessionId) {
         int renewals = keepsLongToken(account) ? 0 : shortRenewals;
-        return issue(account, UUID.randomUUID().toString(), renewals);
+        return issue(account, sessionId, renewals);
     }
 
     public Responses.Session renew(Jwt current) {
@@ -52,7 +56,11 @@ public class SessionService {
     }
 
     public void close(Jwt current) {
-        store.put("session:closed:" + current.getClaimAsString("sessionId"), "1", keepFor);
+        close(current.getClaimAsString("sessionId"));
+    }
+
+    void close(String sessionId) {
+        store.put("session:closed:" + sessionId, "1", keepFor);
     }
 
     /** Deja sin efecto, en todos los servicios, los tokens emitidos antes de esta versión. */

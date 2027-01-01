@@ -42,6 +42,7 @@ public class SecurityConfig {
                         .permitAll()
                         .requestMatchers("/api/v1/auth/session/renew", "/api/v1/auth/logout", "/api/v1/auth/password")
                         .authenticated()
+                        .requestMatchers("/api/v1/auth/devices", "/api/v1/auth/devices/*").hasRole("CLIENT")
                         .requestMatchers("/api/v1/users", "/api/v1/users/**").hasRole("ADMIN")
                         .requestMatchers("/internal/users/*", "/internal/users/*/author").hasRole("SERVICE")
                         .anyRequest().denyAll())
