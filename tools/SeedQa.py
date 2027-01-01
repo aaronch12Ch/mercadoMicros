@@ -124,10 +124,14 @@ def main():
 
     courier = login(COURIER)
     api('PUT', '/deliveries/availability', token=courier, body={'available': True, 'zoneId': zone['id']})
-    for address in (ADMIN, WORKER, COURIER, CLIENT):
+    for address in (ADMIN, WORKER, COURIER):
         login(address)
         send('DELETE', mailbox(address))
         print('Entra bien:', address)
+    # Al cliente solo se le comprueba la contraseña: terminar el acceso ocuparía uno de sus dos teléfonos.
+    api('POST', '/auth/login', body={'email': CLIENT, 'password': PASSWORD})
+    send('DELETE', mailbox(CLIENT))
+    print('Contraseña correcta:', CLIENT)
 
 
 if __name__ == '__main__':
