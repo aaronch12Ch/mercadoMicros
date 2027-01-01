@@ -40,7 +40,7 @@ public class DeviceService {
 
     /** Abre la sesión sin código si el teléfono se confirmó en los últimos 30 días. */
     @Transactional
-    public Optional<Responses.Session> openOnKnown(Account account, String token) {
+    public Optional<Responses.Session> openOnKnown(Account account, String token, String deviceId) {
         if (token == null || !limited(account)) {
             return Optional.empty();
         }
@@ -51,7 +51,7 @@ public class DeviceService {
                 .map(device -> {
                     var sessionId = UUID.randomUUID().toString();
                     devices.used(device.id(), sessionId, device.verifiedAt(), now);
-                    return sessions.open(account, sessionId);
+                    return sessions.open(account, sessionId, deviceId);
                 });
     }
 

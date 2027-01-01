@@ -17,6 +17,8 @@ PASSWORD = 'local-only-password'
 TERMS = '2026-12-31'
 ADMIN, WORKER, COURIER, CLIENT = (f'{name}@example.test' for name in ('admin', 'local', 'repartidor', 'cliente'))
 MARKET = 'Mercado QA'
+# Un solo "aparato", para poder volver a entrar sin haber salido.
+DEVICE = 'SeedQa'
 
 
 def send(method, url, body=None, token=None, raw=None, kind='application/json'):
@@ -57,9 +59,10 @@ def link_token(address):
 
 def login(address):
     send('DELETE', mailbox(address))
-    challenge = api('POST', '/auth/login', body={'email': address, 'password': PASSWORD})
+    challenge = api('POST', '/auth/login', body={'email': address, 'password': PASSWORD, 'deviceId': DEVICE})
     code = re.search(r'\b\d{6}\b', last_mail(address)['Text']).group(0)
-    return api('POST', '/auth/login/verify', body={'challengeId': challenge['challengeId'], 'code': code})['token']
+    body = {'challengeId': challenge['challengeId'], 'code': code, 'deviceId': DEVICE}
+    return api('POST', '/auth/login/verify', body=body)['token']
 
 
 def listed(data):
@@ -125,11 +128,12 @@ def main():
     courier = login(COURIER)
     api('PUT', '/deliveries/availability', token=courier, body={'available': True, 'zoneId': zone['id']})
     for address in (ADMIN, WORKER, COURIER):
-        login(address)
+        # Se sale al terminar: cada cuenta admite una sola sesión y hay que dejarla libre.
+        api('POST', '/auth/logout', token=login(address))
         send('DELETE', mailbox(address))
         print('Entra bien:', address)
     # Al cliente solo se le comprueba la contraseña: terminar el acceso ocuparía uno de sus dos teléfonos.
-    api('POST', '/auth/login', body={'email': CLIENT, 'password': PASSWORD})
+    api('POST', '/auth/login', body={'email': CLIENT, 'password': PASSWORD, 'deviceId': DEVICE})
     send('DELETE', mailbox(CLIENT))
     print('Contraseña correcta:', CLIENT)
 

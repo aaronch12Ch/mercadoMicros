@@ -58,7 +58,10 @@ public class LoginService {
         }
         attempts.succeeded(attempt);
 
-        var known = devices.openOnKnown(account, request.deviceToken());
+        // Antes de enviar el código, para no hacer esperar a quien no va a poder entrar.
+        sessions.requireFree(account, request.deviceId());
+
+        var known = devices.openOnKnown(account, request.deviceToken(), request.deviceId());
         if (known.isPresent()) {
             log.info("event=login_succeeded userId={} address={} knownDevice=true", account.id(), address);
             return Responses.Access.open(known.get(), null);
@@ -85,6 +88,7 @@ public class LoginService {
         if (!expected.equals(Passwords.fingerprint(request.code()))) {
             throw new ApiException(HttpStatus.UNAUTHORIZED, "El código no es correcto.");
         }
+        sessions.requireFree(account, request.deviceId());
         // El código no se gasta: con el mismo se confirma cuál teléfono quitar.
         var full = devices.blocking(account, request.deviceToken(), request.replaceDeviceId());
         if (!full.isEmpty()) {
@@ -101,7 +105,7 @@ public class LoginService {
         var deviceToken = DeviceService.limited(account)
                 ? devices.register(account, request.deviceToken(), request.replaceDeviceId(), deviceName, sessionId)
                 : null;
-        return Responses.Access.open(sessions.open(account, sessionId), deviceToken);
+        return Responses.Access.open(sessions.open(account, sessionId, request.deviceId()), deviceToken);
     }
 
     private void sendCode(Account account, String challengeId) {
