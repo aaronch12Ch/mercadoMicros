@@ -16,3 +16,14 @@ services:
     ports: !reset []
   rabbitmq:
     ports: !reset []
+  # Sin esto, el almacén simulado pierde las fotos y cartas al recrearse, pero la base las sigue listando.
+  s3:
+    user: "0:0"
+    environment:
+      COM_ADOBE_TESTING_S3MOCK_STORE_ROOT: /data
+      COM_ADOBE_TESTING_S3MOCK_STORE_RETAINFILESONEXIT: "true"
+    volumes:
+      - s3-data:/data
+
+volumes:
+  s3-data:
