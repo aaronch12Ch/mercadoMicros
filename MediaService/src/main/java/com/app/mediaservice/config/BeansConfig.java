@@ -12,6 +12,7 @@ import software.amazon.awssdk.services.s3.S3Client;
 @EnableScheduling
 public class BeansConfig {
 
+    /** @return el reloj en UTC que usa el servicio (las pruebas lo sustituyen). */
     @Bean
     Clock clock() {
         return Clock.systemUTC();

@@ -31,12 +31,21 @@ public class DeliveryController {
         this.deliveries = deliveries;
     }
 
+    /**
+     * @param token repartidor.
+     * @return si está disponible y en qué zona.
+     */
     @GetMapping("/availability")
     @PreAuthorize("hasRole('COURIER')")
     Availability availability(@AuthenticationPrincipal Jwt token) {
         return deliveries.availability(id(token));
     }
 
+    /**
+     * @param request disponibilidad y zona.
+     * @param token repartidor.
+     * @return lo que quedó guardado.
+     */
     @PutMapping("/availability")
     @PreAuthorize("hasRole('COURIER')")
     Availability setAvailability(@Valid @RequestBody Requests.Availability request,
@@ -44,24 +53,41 @@ public class DeliveryController {
         return deliveries.setAvailability(id(token), request);
     }
 
+    /**
+     * @param token repartidor.
+     * @return pedidos que puede tomar.
+     */
     @GetMapping("/available")
     @PreAuthorize("hasRole('COURIER')")
     List<Responses.Available> available(@AuthenticationPrincipal Jwt token) {
         return deliveries.available(id(token));
     }
 
+    /**
+     * @param token repartidor.
+     * @return su entrega en curso.
+     */
     @GetMapping("/current")
     @PreAuthorize("hasRole('COURIER')")
     Responses.Current current(@AuthenticationPrincipal Jwt token) {
         return deliveries.current(id(token));
     }
 
+    /**
+     * @param orderId pedido.
+     * @param token repartidor.
+     * @return la entrega.
+     */
     @PostMapping("/{orderId}/take")
     @PreAuthorize("hasRole('COURIER')")
     Responses.Current take(@PathVariable long orderId, @AuthenticationPrincipal Jwt token) {
         return deliveries.take(id(token), orderId);
     }
 
+    /**
+     * @param orderId pedido que suelta.
+     * @param token repartidor.
+     */
     @PostMapping("/{orderId}/release")
     @PreAuthorize("hasRole('COURIER')")
     @ResponseStatus(HttpStatus.NO_CONTENT)
@@ -69,12 +95,23 @@ public class DeliveryController {
         deliveries.release(id(token), orderId);
     }
 
+    /**
+     * @param orderId pedido recogido.
+     * @param token repartidor.
+     * @return la entrega.
+     */
     @PostMapping("/{orderId}/pickup")
     @PreAuthorize("hasRole('COURIER')")
     Responses.Current pickUp(@PathVariable long orderId, @AuthenticationPrincipal Jwt token) {
         return deliveries.pickUp(id(token), orderId);
     }
 
+    /**
+     * @param orderId pedido.
+     * @param request código del cliente.
+     * @param token repartidor.
+     * @return la entrega terminada.
+     */
     @PostMapping("/{orderId}/complete")
     @PreAuthorize("hasRole('COURIER')")
     Responses.Current complete(@PathVariable long orderId, @Valid @RequestBody Requests.Code request,
@@ -82,6 +119,12 @@ public class DeliveryController {
         return deliveries.complete(id(token), orderId, request.code());
     }
 
+    /**
+     * Recibe la posición del repartidor.
+     * @param orderId pedido.
+     * @param location coordenadas.
+     * @param token repartidor.
+     */
     @PostMapping("/{orderId}/location")
     @PreAuthorize("hasRole('COURIER')")
     @ResponseStatus(HttpStatus.NO_CONTENT)
@@ -90,6 +133,11 @@ public class DeliveryController {
         deliveries.move(id(token), orderId, location);
     }
 
+    /**
+     * @param orderId pedido.
+     * @param user cliente o administrador.
+     * @return dónde va el repartidor.
+     */
     @GetMapping("/{orderId}/location")
     @PreAuthorize("hasAnyRole('CLIENT', 'ADMIN')")
     Point locate(@PathVariable long orderId, Authentication user) {
@@ -98,6 +146,10 @@ public class DeliveryController {
         return deliveries.locate(id((Jwt) user.getPrincipal()), administrator, orderId);
     }
 
+    /**
+     * @param token sesión.
+     * @return el id del usuario.
+     */
     private static long id(Jwt token) {
         return Long.parseLong(token.getSubject());
     }

@@ -20,6 +20,7 @@ public class OutboxPublisher {
         this.bus = bus;
     }
 
+    /** Envía los avisos pendientes; si falla, se reintenta después. */
     @Scheduled(fixedDelayString = "${app.event-delay}", initialDelayString = "${app.event-delay}")
     public void publish() {
         try {

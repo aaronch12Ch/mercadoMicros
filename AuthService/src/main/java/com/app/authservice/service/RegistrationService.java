@@ -48,8 +48,9 @@ public class RegistrationService {
     }
 
     /**
-     * Responde igual exista o no la cuenta. La contraseña se cifra y el correo se manda sin tener abierta una
-     * conexión a la base: el servicio de correo puede tardar y las conexiones son pocas.
+     * Responde igual exista o no la cuenta. La contraseña se cifra y el correo se manda sin tener abierta una conexión a la base: el servicio de correo puede tardar y las conexiones son pocas.
+     * @param request datos del formulario.
+     * @param address IP.
      */
     public void register(Requests.Register request, String address) {
         Passwords.check(request.password());
@@ -78,6 +79,15 @@ public class RegistrationService {
         log.info("event=registration email={}", Passwords.mask(email));
     }
 
+    /**
+     * Crea la cuenta pendiente o rehace una vencida.
+     * @param request datos.
+     * @param email correo.
+     * @param name nombre.
+     * @param hash contraseña cifrada.
+     * @param address IP.
+     * @return el registro pendiente, o null si no hay nada que enviar.
+     */
     private Pending save(Requests.Register request, String email, String name, String hash, String address) {
         var existing = accounts.findByEmail(email);
         long id;
@@ -97,6 +107,10 @@ public class RegistrationService {
         return new Pending(id, existing.isEmpty(), links.save(id, LinkPurpose.CONFIRMATION));
     }
 
+    /**
+     * Deshace un registro cuyo correo no salió.
+     * @param pending registro.
+     */
     private void discard(Pending pending) {
         if (pending.created()) {
             accounts.delete(pending.id());
@@ -105,12 +119,20 @@ public class RegistrationService {
         }
     }
 
-    /** ana+1@x y ana+2@x llegan al mismo buzón. */
+    /**
+     * ana+1@x y ana+2@x llegan al mismo buzón.
+     * @param email correo.
+     * @return el buzón sin la parte «+algo».
+     */
     private static String mailbox(String email) {
         return email.replaceFirst("\\+[^@]*@", "@");
     }
 
-    /** La confirmación no pide contraseña; la invitación y la recuperación sí. */
+    /**
+     * La confirmación no pide contraseña; la invitación y la recuperación sí.
+     * @param token código del enlace.
+     * @param password contraseña nueva, o null.
+     */
     @Transactional
     public void activate(String token, String password) {
         var hash = Passwords.fingerprint(token);
@@ -130,6 +152,12 @@ public class RegistrationService {
         log.info("event=link_used purpose={} userId={}", account.linkPurpose(), account.id());
     }
 
+    /**
+     * Lanza error 429 si se pasa del máximo.
+     * @param key contador.
+     * @param max máximo.
+     * @param window periodo.
+     */
     private void limit(String key, int max, Duration window) {
         if (store.increment(key, window) > max) {
             store.decrement(key);
@@ -141,6 +169,7 @@ public class RegistrationService {
     private record Pending(long id, boolean created, String token) {
     }
 
+    /** @return el error de enlace vencido. */
     private static ApiException invalidLink() {
         return new ApiException(HttpStatus.GONE, "El enlace venció o ya se usó.");
     }

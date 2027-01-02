@@ -26,10 +26,19 @@ public class LetterService {
         this.storage = storage;
     }
 
+    /** @return las cartas. */
     public List<LetterRepository.Letter> all() {
         return letters.all();
     }
 
+    /**
+     * @param file archivo PDF, JPG o PNG.
+     * @param ownerType local o mercado.
+     * @param ownerId su id.
+     * @param signer quién firmó.
+     * @param signedOn fecha de la firma.
+     * @param userId quién la sube.
+     */
     public void upload(MultipartFile file, LetterRepository.OwnerType ownerType, long ownerId, String signer, LocalDate signedOn, long userId) {
         byte[] content;
         try {
@@ -45,6 +54,11 @@ public class LetterService {
         letters.add(ownerType, ownerId, key, type, signer, signedOn, userId);
     }
 
+    /**
+     * @param id carta.
+     * @param userId quién la abre (queda registrado).
+     * @return el contenido y su tipo.
+     */
     public Download file(long id, long userId) {
         var stored = letters.find(id)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "No existe."));
@@ -53,6 +67,10 @@ public class LetterService {
         return new Download(stored.contentType(), storage.get(stored.objectKey()));
     }
 
+    /**
+     * @param content primeros bytes del archivo.
+     * @return su tipo; error si no es PDF, JPG ni PNG.
+     */
     private static String type(byte[] content) {
         if (starts(content, '%', 'P', 'D', 'F')) {
             return "application/pdf";
@@ -66,6 +84,11 @@ public class LetterService {
         throw invalid();
     }
 
+    /**
+     * @param content archivo.
+     * @param prefix bytes esperados.
+     * @return true si empieza así.
+     */
     private static boolean starts(byte[] content, int... prefix) {
         if (content.length < prefix.length) {
             return false;
@@ -78,6 +101,7 @@ public class LetterService {
         return true;
     }
 
+    /** @return error 400. */
     private static ApiException invalid() {
         return new ApiException(HttpStatus.BAD_REQUEST, "Sube la carta en PDF, JPG o PNG.");
     }

@@ -24,11 +24,21 @@ public class ServiceSecretFilter extends OncePerRequestFilter {
         this.secret = properties.serviceSecret().getBytes(StandardCharsets.UTF_8);
     }
 
+    /**
+     * @param request petición.
+     * @return true si la ruta no es interna.
+     */
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
         return !request.getRequestURI().startsWith("/internal/");
     }
 
+    /**
+     * Reconoce a otro servicio propio por su secreto.
+     * @param request petición.
+     * @param response respuesta.
+     * @param chain siguientes filtros.
+     */
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {

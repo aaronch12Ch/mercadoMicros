@@ -31,6 +31,7 @@ public class ConsentArchive {
         this.clock = clock;
     }
 
+    /** Cada minuto guarda en S3 las aceptaciones pendientes. */
     @Scheduled(fixedDelayString = "${app.consent-delay:PT1M}", initialDelayString = "${app.consent-delay:PT1M}")
     public void archivePending() {
         if (!storage.enabled()) {
@@ -63,6 +64,10 @@ public class ConsentArchive {
         }
     }
 
+    /**
+     * @param version versión de los textos.
+     * @return el texto del aviso y los términos de esa versión.
+     */
     private static String text(String version) {
         try (var input = new ClassPathResource("legal/Version" + version.replace("-", "") + ".txt").getInputStream()) {
             return new String(input.readAllBytes(), StandardCharsets.UTF_8);

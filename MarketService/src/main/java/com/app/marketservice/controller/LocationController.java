@@ -36,11 +36,19 @@ public class LocationController {
         this.markets = markets;
     }
 
+    /**
+     * @param page número de página.
+     * @return las zonas.
+     */
     @GetMapping("/zones")
     List<Zone> zones(@RequestParam(defaultValue = "0") int page) {
         return markets.zones(page);
     }
 
+    /**
+     * @param request datos de la zona.
+     * @return el id nuevo.
+     */
     @Transactional
     @PostMapping("/zones")
     @PreAuthorize("hasRole('ADMIN')")
@@ -51,6 +59,10 @@ public class LocationController {
         return Map.of("id", id);
     }
 
+    /**
+     * @param id zona.
+     * @param request datos nuevos.
+     */
     @Transactional
     @PutMapping("/zones/{id}")
     @PreAuthorize("hasRole('ADMIN')")
@@ -61,6 +73,7 @@ public class LocationController {
         audit.record("ZONE", "UPDATED", id, null, before, audit.snapshot("zones", id));
     }
 
+    /** @param id zona que se borra. */
     @Transactional
     @DeleteMapping("/zones/{id}")
     @PreAuthorize("hasRole('ADMIN')")
@@ -71,17 +84,30 @@ public class LocationController {
         audit.record("ZONE", "DELETED", id, null, before, null);
     }
 
+    /**
+     * @param zoneId zona, o null para todas.
+     * @param page número de página.
+     * @return los mercados.
+     */
     @GetMapping("/markets")
     List<Market> markets(@RequestParam(required = false) Long zoneId,
             @RequestParam(defaultValue = "0") int page) {
         return markets.markets(zoneId, page);
     }
 
+    /**
+     * @param id mercado.
+     * @return el mercado; 404 si no existe.
+     */
     @GetMapping("/markets/{id}")
     Market market(@PathVariable long id) {
         return markets.market(id).orElseThrow(LocationController::missing);
     }
 
+    /**
+     * @param request datos del mercado.
+     * @return el id nuevo.
+     */
     @Transactional
     @PostMapping("/markets")
     @PreAuthorize("hasRole('ADMIN')")
@@ -92,6 +118,10 @@ public class LocationController {
         return Map.of("id", id);
     }
 
+    /**
+     * @param id mercado.
+     * @param request datos nuevos.
+     */
     @Transactional
     @PutMapping("/markets/{id}")
     @PreAuthorize("hasRole('ADMIN')")
@@ -102,6 +132,7 @@ public class LocationController {
         audit.record("MARKET", "UPDATED", id, null, before, audit.snapshot("markets", id));
     }
 
+    /** @param id mercado que se borra. */
     @Transactional
     @DeleteMapping("/markets/{id}")
     @PreAuthorize("hasRole('ADMIN')")
@@ -112,12 +143,14 @@ public class LocationController {
         audit.record("MARKET", "DELETED", id, null, before, null);
     }
 
+    /** @param found si existía; si no, error 404. */
     private static void require(boolean found) {
         if (!found) {
             throw missing();
         }
     }
 
+    /** @return error 404. */
     private static ApiException missing() {
         return new ApiException(HttpStatus.NOT_FOUND, "No existe.");
     }

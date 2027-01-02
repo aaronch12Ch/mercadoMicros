@@ -11,6 +11,10 @@ public final class MessageBuilder {
     public record Message(String subject, String html) {
     }
 
+    /**
+     * @param request tipo de correo y datos.
+     * @return el asunto y el cuerpo.
+     */
     public static Message build(MailRequest request) {
         // Lo que escribe una persona se escapa antes de entrar al HTML.
         var name = escape(request.name());
@@ -33,7 +37,11 @@ public final class MessageBuilder {
         };
     }
 
-    /** El enlace solo sirve en el navegador donde se escribió la contraseña. */
+    /**
+     * El enlace solo sirve en el navegador donde se escribió la contraseña.
+     * @param link enlace para entrar, o null.
+     * @return el botón «Entrar» y su nota, o vacío.
+     */
     private static String enter(String link) {
         if (link == null) {
             return "";
@@ -43,30 +51,58 @@ public final class MessageBuilder {
                         + "Si no, escribe el código.");
     }
 
+    /**
+     * @param text texto de una persona.
+     * @return el texto seguro para HTML.
+     */
     private static String escape(String text) {
         return HtmlUtils.htmlEscape(text, "UTF-8");
     }
 
+    /**
+     * @param text texto.
+     * @return un párrafo con estilo.
+     */
     private static String paragraph(String text) {
         return "<p style=\"margin:0 0 16px;font-size:16px;line-height:1.5\">" + text + "</p>";
     }
 
+    /**
+     * @param text texto.
+     * @return una nota pequeña.
+     */
     private static String note(String text) {
         return "<p style=\"margin:16px 0 0;font-size:13px;line-height:1.5;color:#5b645e\">" + text + "</p>";
     }
 
+    /**
+     * @param value código.
+     * @return el recuadro grande con el código.
+     */
     private static String code(String value) {
         return "<p style=\"margin:0;padding:16px;background:#fbf7ef;border:2px dashed #f2b705;border-radius:12px;"
                 + "text-align:center;font-size:34px;font-weight:bold;letter-spacing:8px;color:#123f29\">" + value + "</p>";
     }
 
+    /**
+     * @param link destino.
+     * @param label texto.
+     * @return un botón.
+     */
     private static String button(String link, String label) {
         return "<p style=\"margin:24px 0 0;text-align:center\"><a href=\"" + link
                 + "\" style=\"display:inline-block;background:#1f6b45;color:#ffffff;padding:14px 32px;"
                 + "border-radius:999px;text-decoration:none;font-weight:bold;font-size:16px\">" + label + "</a></p>";
     }
 
-    // Tablas y estilos en cada etiqueta: es lo que respetan los programas de correo. El logo viaja adjunto.
+    /**
+     * Tablas y estilos en cada etiqueta: es lo que respetan los programas de correo. El logo viaja adjunto.
+     * @param subject asunto.
+     * @param title título.
+     * @param name nombre del destinatario.
+     * @param body contenido.
+     * @return el correo completo con la plantilla.
+     */
     private static Message message(String subject, String title, String name, String body) {
         return new Message(subject, """
                 <!doctype html>

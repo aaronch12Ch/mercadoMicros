@@ -37,21 +37,47 @@ public class AuditOutbox {
     private record Pending(UUID id, String routingKey, String payload) {
     }
 
-    /** La fila tal como está, o nulo si no existe. */
+    /**
+     * Lee una fila tal como está, para guardarla en el historial.
+     * La fila tal como está, o nulo si no existe.
+     * @param table tabla.
+     * @param key columna que la identifica.
+     * @param id valor de esa columna.
+     * @return la fila en JSON, o null si no existe.
+     */
     public String snapshot(String table, String key, long id) {
         // La tabla y la columna son constantes del código; el valor va como parámetro.
         return jdbc.sql("SELECT to_jsonb(t)::text FROM " + table + " t WHERE " + key + " = ?") // nosemgrep
                 .param(id).query(String.class).optional().orElse(null);
     }
 
+    /**
+     * Igual que la anterior, buscando por la columna id.
+     * @param table tabla.
+     * @param id id de la fila.
+     * @return la fila en JSON, o null si no existe.
+     */
     public String snapshot(String table, long id) {
         return snapshot(table, "id", id);
     }
 
+    /**
+     * @param value objeto.
+     * @return su texto en JSON.
+     */
     public String toJson(Object value) {
         return json.writeValueAsString(value);
     }
 
+    /**
+     * Anota un cambio para el historial; sin una persona autenticada no anota nada.
+     * @param entity tipo de registro.
+     * @param action qué se hizo.
+     * @param entityId id del registro.
+     * @param stallId local afectado, o null.
+     * @param before estado anterior en JSON, o null.
+     * @param after estado nuevo en JSON, o null.
+     */
     public void record(String entity, String action, long entityId, Long stallId, String before, String after) {
         var authentication = SecurityContextHolder.getContext().getAuthentication();
         if (authentication == null || !(authentication.getPrincipal() instanceof Jwt token)) {
@@ -73,6 +99,7 @@ public class AuditOutbox {
                 .update();
     }
 
+    /** Envía a RabbitMQ los cambios pendientes; si falla, se reintenta en la siguiente vuelta. */
     @Scheduled(fixedDelayString = "${app.audit-delay:PT5S}", initialDelayString = "${app.audit-delay:PT5S}")
     public void publish() {
         try {
@@ -97,6 +124,10 @@ public class AuditOutbox {
         }
     }
 
+    /**
+     * @param token token de la persona.
+     * @return sus roles, o lista vacía.
+     */
     private static List<String> roles(Jwt token) {
         var roles = token.getClaimAsStringList("roles");
         return roles == null ? List.of() : roles;

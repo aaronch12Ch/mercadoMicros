@@ -30,6 +30,14 @@ public class HttpRewards implements Rewards {
                 .build();
     }
 
+    /**
+     * Pide a RewardService gastar puntos.
+     * @param orderId pedido.
+     * @param clientId cliente.
+     * @param rewardId premio.
+     * @param stallAmounts compra por local.
+     * @return el local y el descuento.
+     */
     @Override
     public Redemption redeem(long orderId, long clientId, long rewardId, Map<Long, BigDecimal> stallAmounts) {
         var stalls = stallAmounts.entrySet().stream()

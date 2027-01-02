@@ -17,6 +17,10 @@ public class HttpMarkets implements Markets {
         markets = InternalClient.create(properties.marketUrl(), properties.serviceSecret());
     }
 
+    /**
+     * @param zoneId zona.
+     * @return sus mercados; vacío si no existe.
+     */
     @Override
     public Optional<List<Market>> inZone(long zoneId) {
         return InternalClient.ask(() -> {
@@ -29,6 +33,10 @@ public class HttpMarkets implements Markets {
         });
     }
 
+    /**
+     * @param marketId mercado.
+     * @return el mercado, si existe.
+     */
     @Override
     public Optional<Market> find(long marketId) {
         return InternalClient.ask(() -> {

@@ -34,6 +34,10 @@ public class MongoRedisTrackingStore implements TrackingStore {
         this.redis = redis;
     }
 
+    /**
+     * @param courierId repartidor.
+     * @param availability disponibilidad y zona.
+     */
     @Override
     public void setAvailability(long courierId, Availability availability) {
         mongo.save(new Document("_id", courierId)
@@ -41,6 +45,10 @@ public class MongoRedisTrackingStore implements TrackingStore {
                 .append("zoneId", availability.zoneId()), couriers);
     }
 
+    /**
+     * @param courierId repartidor.
+     * @return su disponibilidad; no disponible si nunca la marcó.
+     */
     @Override
     public Availability availability(long courierId) {
         var found = mongo.findById(courierId, Document.class, couriers);
@@ -49,6 +57,12 @@ public class MongoRedisTrackingStore implements TrackingStore {
                 : new Availability(found.getBoolean("available"), found.getLong("zoneId"));
     }
 
+    /**
+     * Guarda la posición actual en Redis y el punto del recorrido en MongoDB.
+     * @param orderId pedido.
+     * @param courierId repartidor.
+     * @param point posición.
+     */
     @Override
     public void record(long orderId, long courierId, Point point) {
         redis.opsForValue().set(key(orderId, courierId),
@@ -66,6 +80,11 @@ public class MongoRedisTrackingStore implements TrackingStore {
         }
     }
 
+    /**
+     * @param orderId pedido.
+     * @param courierId repartidor.
+     * @return la última posición, si es reciente.
+     */
     @Override
     public Optional<Point> current(long orderId, long courierId) {
         return Optional.ofNullable(redis.opsForValue().get(key(orderId, courierId))).map(value -> {
@@ -74,7 +93,10 @@ public class MongoRedisTrackingStore implements TrackingStore {
         });
     }
 
-    // Se crean al primer uso: el servicio arranca aunque MongoDB no responda.
+    /**
+     * Crea los índices de MongoDB la primera vez.
+     * Se crean al primer uso: el servicio arranca aunque MongoDB no responda.
+     */
     private void createIndexes() {
         if (!indexed) {
             mongo.indexOps(points).createIndex(new Index().on("at", Sort.Direction.ASC).expire(historyLife));
@@ -83,7 +105,12 @@ public class MongoRedisTrackingStore implements TrackingStore {
         }
     }
 
-    // Con el repartidor en la clave, quien toma un pedido liberado no hereda la posición del anterior.
+    /**
+     * Con el repartidor en la clave, quien toma un pedido liberado no hereda la posición del anterior.
+     * @param orderId pedido.
+     * @param courierId repartidor.
+     * @return la clave de Redis.
+     */
     private static String key(long orderId, long courierId) {
         return "location:order:" + orderId + ":" + courierId;
     }

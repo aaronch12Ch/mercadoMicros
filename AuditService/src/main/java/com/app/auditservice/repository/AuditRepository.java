@@ -27,17 +27,29 @@ public class AuditRepository {
         this.json = json;
     }
 
+    /**
+     * @param eventId aviso.
+     * @return true si ya se escribió.
+     */
     public boolean processed(UUID eventId) {
         return jdbc.sql("SELECT EXISTS (SELECT 1 FROM processed_events WHERE event_id = ?)")
                 .param(eventId).query(Boolean.class).single();
     }
 
-    /** Verdadero solo la primera vez. */
+    /**
+     * Verdadero solo la primera vez.
+     * @param eventId aviso.
+     * @return true solo la primera vez.
+     */
     public boolean firstTime(UUID eventId) {
         return jdbc.sql("INSERT INTO processed_events (event_id) VALUES (?) ON CONFLICT DO NOTHING")
                 .param(eventId).update() == 1;
     }
 
+    /**
+     * @param event cambio.
+     * @param author quién lo hizo.
+     */
     public void add(ChangeEvent event, Author author) {
         jdbc.sql("""
                 INSERT INTO audit_entries (entity_type, action, entity_id, stall_id, author_id, author_name,
@@ -49,6 +61,14 @@ public class AuditRepository {
                 .update();
     }
 
+    /**
+     * @param entity tipo, o null.
+     * @param action acción, o null.
+     * @param from desde, o null.
+     * @param to hasta, o null.
+     * @param page número de página.
+     * @return 50 entradas, de la más nueva a la más vieja.
+     */
     public List<Entry> find(String entity, String action, Instant from, Instant to, int page) {
         return jdbc.sql("""
                 SELECT * FROM audit_entries
@@ -64,6 +84,11 @@ public class AuditRepository {
                 .query(this::entry).list();
     }
 
+    /**
+     * @param row fila.
+     * @param number posición.
+     * @return la entrada.
+     */
     private Entry entry(ResultSet row, int number) throws SQLException {
         return new Entry(row.getLong("id"), row.getString("entity_type"), row.getString("action"),
                 row.getLong("entity_id"), row.getObject("stall_id", Long.class),
@@ -72,10 +97,18 @@ public class AuditRepository {
                 row.getTimestamp("occurred_at").toInstant());
     }
 
+    /**
+     * @param value JSON, o null.
+     * @return su texto, o null.
+     */
     private static String text(JsonNode value) {
         return value == null || value.isNull() ? null : value.toString();
     }
 
+    /**
+     * @param value texto JSON, o null.
+     * @return el JSON, o null.
+     */
     private JsonNode tree(String value) {
         return value == null ? null : json.readTree(value);
     }

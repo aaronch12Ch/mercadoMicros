@@ -27,12 +27,18 @@ public class PaymentController {
         this.payments = payments;
     }
 
+    /** @return la cuenta a la que se transfiere. */
     @GetMapping("/api/v1/payment-account")
     @PreAuthorize("hasAnyRole('CLIENT', 'ADMIN')")
     PaymentRepository.Account account() {
         return payments.account();
     }
 
+    /**
+     * Guarda la cuenta de cobro.
+     * @param request CLABE, banco y titular.
+     * @param token administrador.
+     */
     @PutMapping("/api/v1/payment-account")
     @PreAuthorize("hasRole('ADMIN')")
     @ResponseStatus(HttpStatus.NO_CONTENT)
@@ -41,24 +47,42 @@ public class PaymentController {
                 request.holder().strip()));
     }
 
+    /**
+     * El cliente avisa que ya transfirió.
+     * @param orderId pedido.
+     * @param token cliente.
+     * @return el pedido.
+     */
     @PostMapping("/api/v1/orders/{orderId}/payment-report")
     @PreAuthorize("hasRole('CLIENT')")
     Responses.Order report(@PathVariable long orderId, @AuthenticationPrincipal Jwt token) {
         return payments.report(id(token), orderId);
     }
 
+    /**
+     * El administrador confirma el pago.
+     * @param orderId pedido.
+     * @param token administrador.
+     * @return el pedido.
+     */
     @PostMapping("/api/v1/orders/{orderId}/payment-confirmation")
     @PreAuthorize("hasRole('ADMIN')")
     Responses.Order confirm(@PathVariable long orderId, @AuthenticationPrincipal Jwt token) {
         return payments.confirm(id(token), orderId);
     }
 
+    /** @return lo que se debe a cada local y su cuota. */
     @GetMapping("/api/v1/settlements")
     @PreAuthorize("hasRole('ADMIN')")
     List<PaymentRepository.Stall> stalls() {
         return payments.stalls();
     }
 
+    /**
+     * Anota un depósito a un local.
+     * @param stallId local.
+     * @param request monto depositado.
+     */
     @PostMapping("/api/v1/settlements/{stallId}/deposit")
     @PreAuthorize("hasRole('ADMIN')")
     @ResponseStatus(HttpStatus.NO_CONTENT)
@@ -66,12 +90,18 @@ public class PaymentController {
         payments.deposit(stallId, request.amount());
     }
 
+    /** @return lo que se debe a cada repartidor. */
     @GetMapping("/api/v1/settlements/couriers")
     @PreAuthorize("hasRole('ADMIN')")
     List<PaymentRepository.Courier> couriers() {
         return payments.couriers();
     }
 
+    /**
+     * Anota un depósito a un repartidor.
+     * @param courierId repartidor.
+     * @param request monto.
+     */
     @PostMapping("/api/v1/settlements/couriers/{courierId}/deposit")
     @PreAuthorize("hasRole('ADMIN')")
     @ResponseStatus(HttpStatus.NO_CONTENT)
@@ -79,6 +109,11 @@ public class PaymentController {
         payments.depositToCourier(courierId, request.amount());
     }
 
+    /**
+     * Cambia la cuota mensual de un local.
+     * @param stallId local.
+     * @param request monto.
+     */
     @PutMapping("/api/v1/settlements/{stallId}/fee")
     @PreAuthorize("hasRole('ADMIN')")
     @ResponseStatus(HttpStatus.NO_CONTENT)
@@ -86,6 +121,11 @@ public class PaymentController {
         payments.setFee(stallId, request.amount());
     }
 
+    /**
+     * Marca pagada la cuota del mes.
+     * @param stallId local.
+     * @param token administrador.
+     */
     @PostMapping("/api/v1/settlements/{stallId}/fee-payment")
     @PreAuthorize("hasRole('ADMIN')")
     @ResponseStatus(HttpStatus.NO_CONTENT)
@@ -93,6 +133,10 @@ public class PaymentController {
         payments.payFee(id(token), stallId);
     }
 
+    /**
+     * @param token sesión.
+     * @return el id del usuario.
+     */
     private static long id(Jwt token) {
         return Long.parseLong(token.getSubject());
     }

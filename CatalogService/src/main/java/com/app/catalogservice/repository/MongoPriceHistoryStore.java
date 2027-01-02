@@ -25,6 +25,10 @@ public class MongoPriceHistoryStore implements PriceHistoryStore {
         this.mongo = mongo;
     }
 
+    /**
+     * Guarda un cambio de precio en MongoDB.
+     * @param change cambio.
+     */
     @Override
     public void save(PriceChange change) {
         var document = new Document("_id", change.eventId())
@@ -38,6 +42,12 @@ public class MongoPriceHistoryStore implements PriceHistoryStore {
         mongo.save(document, collection);
     }
 
+    /**
+     * @param stallId local.
+     * @param productId producto, o null.
+     * @param page número de página.
+     * @return cambios del más nuevo al más viejo.
+     */
     @Override
     public List<PriceChange> find(long stallId, Long productId, int page) {
         var criteria = Criteria.where("stallId").is(stallId);
@@ -55,10 +65,18 @@ public class MongoPriceHistoryStore implements PriceHistoryStore {
                 .toList();
     }
 
+    /**
+     * @param value número, o null.
+     * @return en el formato de MongoDB.
+     */
     private static Decimal128 decimal(BigDecimal value) {
         return value == null ? null : new Decimal128(value);
     }
 
+    /**
+     * @param value número de MongoDB, o null.
+     * @return como BigDecimal.
+     */
     private static BigDecimal number(Decimal128 value) {
         return value == null ? null : value.bigDecimalValue();
     }

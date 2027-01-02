@@ -27,11 +27,21 @@ public class ProgramService {
     public record Actor(long userId, boolean administrator) {
     }
 
+    /**
+     * @param stallId local.
+     * @return programa y premios; 404 si no tiene.
+     */
     public Responses.Program get(long stallId) {
         var program = rewards.program(stallId).orElseThrow(ProgramService::missing);
         return new Responses.Program(stallId, program.pesosPerPoint(), program.active(), rewards.rewards(stallId));
     }
 
+    /**
+     * @param actor quién lo hace.
+     * @param stallId local.
+     * @param request reglas.
+     * @return el programa.
+     */
     @Transactional
     public Responses.Program save(Actor actor, long stallId, Requests.Program request) {
         authorize(actor, stallId);
@@ -45,6 +55,12 @@ public class ProgramService {
         return get(stallId);
     }
 
+    /**
+     * @param actor quién lo hace.
+     * @param stallId local.
+     * @param request premio.
+     * @return el programa con el premio.
+     */
     @Transactional
     public Responses.Program add(Actor actor, long stallId, Requests.Reward request) {
         authorize(actor, stallId);
@@ -56,6 +72,13 @@ public class ProgramService {
         return get(stallId);
     }
 
+    /**
+     * @param actor quién lo hace.
+     * @param stallId local.
+     * @param rewardId premio.
+     * @param request datos.
+     * @return el programa.
+     */
     @Transactional
     public Responses.Program change(Actor actor, long stallId, long rewardId, Requests.Reward request) {
         authorize(actor, stallId);
@@ -67,12 +90,17 @@ public class ProgramService {
         return get(stallId);
     }
 
+    /**
+     * @param actor quién.
+     * @param stallId local; error 403 si no es suyo.
+     */
     private void authorize(Actor actor, long stallId) {
         if (!actor.administrator() && stalls.stallOf(actor.userId()).filter(own -> own == stallId).isEmpty()) {
             throw new ApiException(HttpStatus.FORBIDDEN, "Ese local no es el tuyo.");
         }
     }
 
+    /** @return error 404. */
     private static ApiException missing() {
         return new ApiException(HttpStatus.NOT_FOUND, "No existe.");
     }

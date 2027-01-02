@@ -25,6 +25,11 @@ public class MailController {
         this.sender = sender;
     }
 
+    /**
+     * Envía un correo pedido por otro servicio.
+     * @param request tipo, destinatario y datos.
+     * @return 204 si salió, 422 si rechazan la dirección, 503 si falla el envío.
+     */
     @PostMapping("/internal/mail")
     @PreAuthorize("hasRole('SERVICE')")
     ResponseEntity<Void> send(@Valid @RequestBody MailRequest request) {
@@ -44,6 +49,10 @@ public class MailController {
         return ResponseEntity.noContent().build();
     }
 
+    /**
+     * @param failure error.
+     * @return la causa original.
+     */
     private static Throwable rootCause(Throwable failure) {
         var cause = failure;
         while (cause.getCause() != null) {

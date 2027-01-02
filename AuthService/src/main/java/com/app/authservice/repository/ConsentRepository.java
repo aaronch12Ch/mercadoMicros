@@ -15,6 +15,7 @@ public class ConsentRepository {
         this.jdbc = jdbc;
     }
 
+    /** @return hasta 20 aceptaciones sin archivar. */
     public List<Consent> pending() {
         return jdbc.sql("""
                 SELECT id, user_id, email, version, ip, accepted_at FROM consents
@@ -24,6 +25,10 @@ public class ConsentRepository {
                 .list();
     }
 
+    /**
+     * @param id aceptación.
+     * @param at cuándo se archivó.
+     */
     public void markArchived(long id, Instant at) {
         jdbc.sql("UPDATE consents SET archived_at = ? WHERE id = ?").params(Timestamp.from(at), id).update();
     }

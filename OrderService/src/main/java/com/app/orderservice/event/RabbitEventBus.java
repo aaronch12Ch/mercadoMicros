@@ -17,6 +17,11 @@ public class RabbitEventBus implements EventBus {
         this.rabbit = rabbit;
     }
 
+    /**
+     * Publica el aviso en RabbitMQ y espera su confirmación.
+     * @param type tipo de aviso.
+     * @param payload contenido en JSON.
+     */
     @Override
     public void publish(String type, String payload) {
         var message = MessageBuilder.withBody(payload.getBytes(StandardCharsets.UTF_8))

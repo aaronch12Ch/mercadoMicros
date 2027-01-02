@@ -22,6 +22,10 @@ public class AdminBootstrap implements ApplicationRunner {
         this.encoder = encoder;
     }
 
+    /**
+     * Al arrancar, crea la cuenta del administrador principal si no existe.
+     * @param args argumentos de arranque.
+     */
     @Override
     @Transactional
     public void run(ApplicationArguments args) {

@@ -24,6 +24,12 @@ public class SessionFilter extends OncePerRequestFilter {
         this.sessions = sessions;
     }
 
+    /**
+     * Lee el token; si es válido y la sesión sigue abierta, identifica a la persona.
+     * @param request petición.
+     * @param response respuesta (503 si no se puede comprobar).
+     * @param chain siguientes filtros.
+     */
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {

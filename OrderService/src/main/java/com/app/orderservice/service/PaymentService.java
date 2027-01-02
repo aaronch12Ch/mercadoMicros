@@ -43,10 +43,15 @@ public class PaymentService {
         this.audit = audit;
     }
 
+    /** @return la cuenta de cobro; error si no hay. */
     public PaymentRepository.Account account() {
         return payments.account().orElseThrow(() -> missing("Todavía no se reciben transferencias."));
     }
 
+    /**
+     * @param administratorId quién guarda.
+     * @param account cuenta con CLABE válida.
+     */
     @Transactional
     public void saveAccount(long administratorId, PaymentRepository.Account account) {
         if (!validClabe(account.clabe())) {
@@ -58,7 +63,12 @@ public class PaymentService {
                 audit.toJson(Map.of("clabeEnd", account.clabe().substring(14), "bank", account.bank())));
     }
 
-    /** El cliente dice que ya transfirió; no prueba nada, solo evita que el pedido venza. */
+    /**
+     * El cliente dice que ya transfirió; no prueba nada, solo evita que el pedido venza.
+     * @param clientId cliente.
+     * @param orderId pedido.
+     * @return el pedido.
+     */
     @Transactional
     public Responses.Order report(long clientId, long orderId) {
         var order = orders.lock(orderId).filter(found -> found.clientId() == clientId)
@@ -68,6 +78,11 @@ public class PaymentService {
         return views.forClient(orders.find(orderId).orElseThrow(), true);
     }
 
+    /**
+     * @param administratorId quién confirma.
+     * @param orderId pedido.
+     * @return el pedido pagado.
+     */
     @Transactional
     public Responses.Order confirm(long administratorId, long orderId) {
         var order = orders.lock(orderId).orElseThrow(() -> missing("No existe."));
@@ -79,6 +94,7 @@ public class PaymentService {
         return views.forClient(orders.find(orderId).orElseThrow(), false);
     }
 
+    /** Cada minuto cancela las transferencias sin avisar en 30 minutos. */
     @Scheduled(fixedDelayString = "${app.payment-delay:PT1M}", initialDelayString = "${app.payment-delay:PT1M}")
     @Transactional
     public void expireUnpaid() {
@@ -88,10 +104,15 @@ public class PaymentService {
                         List.of()));
     }
 
+    /** @return cuentas de los locales del mes actual. */
     public List<PaymentRepository.Stall> stalls() {
         return payments.stalls(month());
     }
 
+    /**
+     * @param stallId local.
+     * @param amount monto, que debe coincidir con lo que se debe.
+     */
     @Transactional
     public void deposit(long stallId, BigDecimal amount) {
         // Si entró otro pedido desde que se vio el monto, no se marca como depositado algo que no se pagó.
@@ -102,10 +123,15 @@ public class PaymentService {
         audit.record("STALL", "DEPOSITED", stallId, null, null, audit.toJson(Map.of("amount", amount)));
     }
 
+    /** @return lo que se debe a los repartidores. */
     public List<PaymentRepository.Courier> couriers() {
         return payments.couriers();
     }
 
+    /**
+     * @param courierId repartidor.
+     * @param amount monto que debe coincidir.
+     */
     @Transactional
     public void depositToCourier(long courierId, BigDecimal amount) {
         if (payments.owedToCourier(courierId).compareTo(amount) != 0) {
@@ -115,18 +141,30 @@ public class PaymentService {
         audit.record("USER", "DEPOSITED", courierId, null, null, audit.toJson(Map.of("amount", amount)));
     }
 
+    /**
+     * @param stallId local.
+     * @param fee cuota mensual.
+     */
     @Transactional
     public void setFee(long stallId, BigDecimal fee) {
         payments.setFee(stallId, fee);
         audit.record("STALL", "FEE_CHANGED", stallId, null, null, audit.toJson(Map.of("monthlyFee", fee)));
     }
 
+    /**
+     * @param administratorId quién anota.
+     * @param stallId local.
+     */
     @Transactional
     public void payFee(long administratorId, long stallId) {
         payments.payFee(stallId, month(), administratorId);
         audit.record("STALL", "FEE_PAID", stallId, null, null, audit.toJson(Map.of("month", month())));
     }
 
+    /**
+     * @param clabe 18 dígitos.
+     * @return true si el dígito verificador coincide.
+     */
     static boolean validClabe(String clabe) {
         if (clabe == null || !clabe.matches("[0-9]{18}")) {
             return false;
@@ -139,16 +177,22 @@ public class PaymentService {
         return (10 - sum % 10) % 10 == clabe.charAt(17) - '0';
     }
 
+    /** @return el mes actual en la Ciudad de México. */
     private static String month() {
         return YearMonth.now(zone).toString();
     }
 
+    /** @param allowed si el cambio es válido; si no, error 409. */
     private static void require(boolean allowed) {
         if (!allowed) {
             throw new ApiException(HttpStatus.CONFLICT, "El pedido ya no admite ese cambio.");
         }
     }
 
+    /**
+     * @param message mensaje.
+     * @return error 404.
+     */
     private static ApiException missing(String message) {
         return new ApiException(HttpStatus.NOT_FOUND, message);
     }

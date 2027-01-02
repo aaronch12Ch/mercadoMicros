@@ -42,6 +42,12 @@ public class GmailMailSender implements MailSender {
         client = RestClient.builder().requestFactory(factory).build();
     }
 
+    /**
+     * Envía por la API de Gmail.
+     * @param to destinatario.
+     * @param subject asunto.
+     * @param html cuerpo.
+     */
     @Override
     public void send(String to, String subject, String html) {
         var form = new LinkedMultiValueMap<String, String>();
@@ -65,6 +71,12 @@ public class GmailMailSender implements MailSender {
         }
     }
 
+    /**
+     * @param to destinatario.
+     * @param subject asunto.
+     * @param html cuerpo.
+     * @return el mensaje en el formato que pide Gmail.
+     */
     private String encode(String to, String subject, String html) {
         try {
             var message = new MimeMessage(Session.getInstance(new Properties()));
@@ -86,6 +98,10 @@ public class GmailMailSender implements MailSender {
         }
     }
 
+    /**
+     * @param value texto.
+     * @return true si es null o está vacío.
+     */
     private static boolean isBlank(String value) {
         return value == null || value.isBlank();
     }

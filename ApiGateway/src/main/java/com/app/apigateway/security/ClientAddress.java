@@ -20,6 +20,10 @@ public class ClientAddress {
         this.webSecret = webSecret.getBytes(StandardCharsets.UTF_8);
     }
 
+    /**
+     * @param request petición.
+     * @return la IP del visitante: la que manda ApiGateway si lo demuestra, o la de la conexión.
+     */
     public String of(HttpServletRequest request) {
         // El servidor de la web pide en nombre de muchos visitantes: si demuestra serlo, dice de cuál.
         var visitor = request.getHeader("X-Client-Ip");

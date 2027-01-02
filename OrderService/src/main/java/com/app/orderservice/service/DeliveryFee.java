@@ -14,6 +14,12 @@ final class DeliveryFee {
     private DeliveryFee() {
     }
 
+    /**
+     * @param market mercado y sus tarifas.
+     * @param latitude destino, o null.
+     * @param longitude destino, o null.
+     * @return lo que cuesta el envío.
+     */
     static BigDecimal of(Shop.Market market, Double latitude, Double longitude) {
         if (market.latitude() == null || market.longitude() == null || market.feePerKm() == null
                 || market.includedKm() == null || latitude == null || longitude == null) {
@@ -26,6 +32,13 @@ final class DeliveryFee {
                 .setScale(2, RoundingMode.HALF_UP);
     }
 
+    /**
+     * @param fromLatitude latitud de origen.
+     * @param fromLongitude longitud de origen.
+     * @param toLatitude latitud de destino.
+     * @param toLongitude longitud de destino.
+     * @return distancia en línea recta, en km.
+     */
     static double kilometers(double fromLatitude, double fromLongitude, double toLatitude, double toLongitude) {
         double latitude = Math.toRadians(toLatitude - fromLatitude);
         double longitude = Math.toRadians(toLongitude - fromLongitude);

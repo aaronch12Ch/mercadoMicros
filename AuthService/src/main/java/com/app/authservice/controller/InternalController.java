@@ -21,7 +21,11 @@ public class InternalController {
         this.accounts = accounts;
     }
 
-    /** Solo AuditService lo usa, para dejar escrito quién hizo cada cambio. */
+    /**
+     * Solo AuditService lo usa, para dejar escrito quién hizo cada cambio.
+     * @param id id del usuario.
+     * @return su nombre y correo.
+     */
     @GetMapping("/internal/users/{id}/author")
     @PreAuthorize("hasRole('SERVICE')")
     Map<String, String> author(@PathVariable long id) {
@@ -30,6 +34,10 @@ public class InternalController {
         return Map.of("name", account.name(), "email", account.email());
     }
 
+    /**
+     * @param id id del usuario.
+     * @return sus roles.
+     */
     @GetMapping("/internal/users/{id}")
     @PreAuthorize("hasRole('SERVICE')")
     Map<String, List<String>> roles(@PathVariable long id) {

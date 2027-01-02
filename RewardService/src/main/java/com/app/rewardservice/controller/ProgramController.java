@@ -27,11 +27,21 @@ public class ProgramController {
         this.programs = programs;
     }
 
+    /**
+     * @param stallId local.
+     * @return sus reglas y premios.
+     */
     @GetMapping("/reward-program")
     Responses.Program get(@PathVariable long stallId) {
         return programs.get(stallId);
     }
 
+    /**
+     * @param stallId local.
+     * @param request pesos por punto y si está activo.
+     * @param user quién lo hace.
+     * @return el programa.
+     */
     @PutMapping("/reward-program")
     @PreAuthorize("hasAnyRole('ADMIN', 'WORKER')")
     Responses.Program save(@PathVariable long stallId, @Valid @RequestBody Requests.Program request,
@@ -39,6 +49,12 @@ public class ProgramController {
         return programs.save(actor(user), stallId, request);
     }
 
+    /**
+     * @param stallId local.
+     * @param request premio.
+     * @param user quién lo hace.
+     * @return el programa.
+     */
     @PostMapping("/rewards")
     @PreAuthorize("hasAnyRole('ADMIN', 'WORKER')")
     @ResponseStatus(HttpStatus.CREATED)
@@ -47,6 +63,13 @@ public class ProgramController {
         return programs.add(actor(user), stallId, request);
     }
 
+    /**
+     * @param stallId local.
+     * @param rewardId premio.
+     * @param request datos nuevos.
+     * @param user quién lo hace.
+     * @return el programa.
+     */
     @PutMapping("/rewards/{rewardId}")
     @PreAuthorize("hasAnyRole('ADMIN', 'WORKER')")
     Responses.Program change(@PathVariable long stallId, @PathVariable long rewardId,
@@ -54,6 +77,10 @@ public class ProgramController {
         return programs.change(actor(user), stallId, rewardId, request);
     }
 
+    /**
+     * @param user autenticación.
+     * @return quién actúa y si es administrador.
+     */
     private static ProgramService.Actor actor(Authentication user) {
         var token = (Jwt) user.getPrincipal();
         boolean administrator = user.getAuthorities().stream()

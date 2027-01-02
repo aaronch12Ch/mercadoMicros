@@ -29,11 +29,21 @@ public class RateLimitFilter extends OncePerRequestFilter {
         this.addresses = addresses;
     }
 
+    /**
+     * @param request petición.
+     * @return true si es la revisión de salud.
+     */
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
         return request.getRequestURI().startsWith("/actuator/health");
     }
 
+    /**
+     * Limita tamaño y número de peticiones y pone las cabeceras de confianza.
+     * @param request petición.
+     * @param response respuesta (413, 411 o 429 si se rechaza).
+     * @param chain lo que sigue.
+     */
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {

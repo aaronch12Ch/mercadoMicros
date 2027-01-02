@@ -21,6 +21,10 @@ public class RedisRequestCounter implements RequestCounter {
         this.redis = redis;
     }
 
+    /**
+     * @param address IP.
+     * @return cuántas peticiones lleva en este minuto.
+     */
     @Override
     public long count(String address) {
         return redis.execute(increment, List.of("requests:" + address),

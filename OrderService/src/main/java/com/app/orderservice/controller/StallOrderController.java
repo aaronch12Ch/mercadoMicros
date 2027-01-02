@@ -27,22 +27,43 @@ public class StallOrderController {
         this.orders = orders;
     }
 
+    /**
+     * @param page número de página.
+     * @param token trabajador.
+     * @return los pedidos de su local.
+     */
     @GetMapping
     List<Responses.StallOrder> list(@RequestParam(defaultValue = "0") int page,
             @AuthenticationPrincipal Jwt token) {
         return orders.ofWorker(Long.parseLong(token.getSubject()), page);
     }
 
+    /**
+     * @param partId parte del pedido que se acepta.
+     * @param token trabajador.
+     * @return la parte actualizada.
+     */
     @PostMapping("/{partId}/accept")
     Responses.StallOrder accept(@PathVariable long partId, @AuthenticationPrincipal Jwt token) {
         return orders.accept(Long.parseLong(token.getSubject()), partId);
     }
 
+    /**
+     * @param partId parte que ya está lista.
+     * @param token trabajador.
+     * @return la parte actualizada.
+     */
     @PostMapping("/{partId}/ready")
     Responses.StallOrder ready(@PathVariable long partId, @AuthenticationPrincipal Jwt token) {
         return orders.ready(Long.parseLong(token.getSubject()), partId);
     }
 
+    /**
+     * @param partId parte que se rechaza.
+     * @param request motivo.
+     * @param token trabajador.
+     * @return la parte actualizada.
+     */
     @PostMapping("/{partId}/reject")
     Responses.StallOrder reject(@PathVariable long partId, @Valid @RequestBody Requests.Reason request,
             @AuthenticationPrincipal Jwt token) {

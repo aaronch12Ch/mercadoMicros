@@ -33,6 +33,12 @@ public class OrderController {
         this.orders = orders;
     }
 
+    /**
+     * Crea un pedido.
+     * @param request carrito y entrega.
+     * @param token cliente.
+     * @return el pedido creado.
+     */
     @PostMapping
     @PreAuthorize("hasRole('CLIENT')")
     @ResponseStatus(HttpStatus.CREATED)
@@ -40,24 +46,46 @@ public class OrderController {
         return checkout.place(id(token), request);
     }
 
+    /**
+     * @param page número de página.
+     * @param user quién pregunta.
+     * @return sus pedidos; todos si es administrador.
+     */
     @GetMapping
     @PreAuthorize("hasAnyRole('CLIENT', 'ADMIN')")
     List<Responses.Order> list(@RequestParam(defaultValue = "0") int page, Authentication user) {
         return orders.list(id((Jwt) user.getPrincipal()), isAdministrator(user), page);
     }
 
+    /**
+     * @param orderId pedido.
+     * @param user quién pregunta.
+     * @return el pedido.
+     */
     @GetMapping("/{orderId}")
     @PreAuthorize("hasAnyRole('CLIENT', 'ADMIN')")
     Responses.Order get(@PathVariable long orderId, Authentication user) {
         return orders.get(id((Jwt) user.getPrincipal()), isAdministrator(user), orderId);
     }
 
+    /**
+     * El cliente sigue con el resto tras un rechazo.
+     * @param orderId pedido.
+     * @param token cliente.
+     * @return el pedido actualizado.
+     */
     @PostMapping("/{orderId}/continue")
     @PreAuthorize("hasRole('CLIENT')")
     Responses.Order carryOn(@PathVariable long orderId, @AuthenticationPrincipal Jwt token) {
         return orders.carryOn(id(token), orderId);
     }
 
+    /**
+     * @param orderId pedido.
+     * @param request motivo; obligatorio para el administrador.
+     * @param user quién cancela.
+     * @return el pedido cancelado.
+     */
     @PostMapping("/{orderId}/cancel")
     @PreAuthorize("hasAnyRole('CLIENT', 'ADMIN')")
     Responses.Order cancel(@PathVariable long orderId, @RequestBody(required = false) Requests.Reason request,
@@ -71,10 +99,18 @@ public class OrderController {
                 reason.isEmpty() ? "Cancelado por el cliente." : reason);
     }
 
+    /**
+     * @param token sesión.
+     * @return el id del usuario.
+     */
     private static long id(Jwt token) {
         return Long.parseLong(token.getSubject());
     }
 
+    /**
+     * @param user autenticación.
+     * @return true si es administrador.
+     */
     private static boolean isAdministrator(Authentication user) {
         return user.getAuthorities().stream().anyMatch(role -> "ROLE_ADMIN".equals(role.getAuthority()));
     }

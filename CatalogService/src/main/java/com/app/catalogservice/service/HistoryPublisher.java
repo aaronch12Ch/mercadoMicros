@@ -21,6 +21,7 @@ public class HistoryPublisher {
         this.history = history;
     }
 
+    /** Pasa a MongoDB los cambios pendientes. */
     @Scheduled(fixedDelayString = "${app.history-delay}", initialDelayString = "${app.history-delay}")
     public void publish() {
         try {

@@ -19,6 +19,14 @@ public class AuditController {
         this.audit = audit;
     }
 
+    /**
+     * @param entity tipo de registro, o null.
+     * @param action acción, o null.
+     * @param from desde cuándo, o null.
+     * @param to hasta cuándo, o null.
+     * @param page número de página.
+     * @return las entradas del historial.
+     */
     @GetMapping("/api/v1/audit")
     @PreAuthorize("hasRole('ADMIN')")
     List<Entry> find(@RequestParam(required = false) String entity, @RequestParam(required = false) String action,

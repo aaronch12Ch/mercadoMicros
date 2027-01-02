@@ -9,6 +9,7 @@ public enum Role {
         this.id = id;
     }
 
+    /** @return el número del rol en la base. */
     public int id() {
         return id;
     }

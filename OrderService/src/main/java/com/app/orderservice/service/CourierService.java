@@ -45,14 +45,28 @@ public class CourierService {
         this.transaction = transaction;
     }
 
+    /**
+     * @param marketIds mercados.
+     * @return pedidos disponibles.
+     */
     public List<CourierViews.Available> available(List<Long> marketIds) {
         return couriers.available(marketIds);
     }
 
+    /**
+     * @param courierId repartidor.
+     * @return su entrega en curso.
+     */
     public CourierViews.Delivery current(long courierId) {
         return view(couriers.activeOrder(courierId).orElseThrow(CourierService::missing));
     }
 
+    /**
+     * @param orderId pedido.
+     * @param courierId repartidor.
+     * @param marketIds mercados donde trabaja.
+     * @return la entrega.
+     */
     public CourierViews.Delivery take(long orderId, long courierId, List<Long> marketIds) {
         try {
             transaction.executeWithoutResult(status -> {
@@ -74,6 +88,10 @@ public class CourierService {
         return view(orderId);
     }
 
+    /**
+     * @param orderId pedido que se suelta.
+     * @param courierId repartidor.
+     */
     public void release(long orderId, long courierId) {
         transaction.executeWithoutResult(status -> {
             own(orderId, courierId, OrderStatus.READY);
@@ -82,6 +100,11 @@ public class CourierService {
         log.info("event=order_released orderId={} courierId={}", orderId, courierId);
     }
 
+    /**
+     * @param orderId pedido.
+     * @param courierId repartidor.
+     * @return la entrega como recogida.
+     */
     public CourierViews.Delivery pickUp(long orderId, long courierId) {
         transaction.executeWithoutResult(status -> {
             own(orderId, courierId, OrderStatus.READY);
@@ -90,6 +113,12 @@ public class CourierService {
         return view(orderId);
     }
 
+    /**
+     * @param orderId pedido.
+     * @param courierId repartidor.
+     * @param code código del cliente.
+     * @return la entrega terminada; 5 fallos bloquean 15 minutos.
+     */
     public CourierViews.Delivery complete(long orderId, long courierId, String code) {
         // El intento fallido tiene que quedar guardado: la excepción se lanza fuera de la transacción.
         boolean delivered = Boolean.TRUE.equals(transaction.execute(status -> {
@@ -118,12 +147,21 @@ public class CourierService {
         return view(orderId);
     }
 
+    /**
+     * @param orderId pedido.
+     * @return cliente, repartidor y estado.
+     */
     public CourierViews.Tracking tracking(long orderId) {
         var order = couriers.find(orderId).orElseThrow(CourierService::missing);
         return new CourierViews.Tracking(order.clientId(), order.courierId(), order.status());
     }
 
-    // Los puntos salen de lo que se pagó en cada local, sin el envío.
+    /**
+     * Deja el aviso de entregado para dar puntos.
+     * Los puntos salen de lo que se pagó en cada local, sin el envío.
+     * @param orderId pedido.
+     * @param clientId cliente.
+     */
     private void announceDelivery(long orderId, long clientId) {
         var order = orders.find(orderId).orElseThrow(CourierService::missing);
         var stalls = orders.parts(orderId).stream()
@@ -134,11 +172,21 @@ public class CourierService {
         outbox.add(OrderEvent.Type.DELIVERED, orderId, clientId, stalls);
     }
 
+    /**
+     * @param order pedido.
+     * @param stallId local.
+     * @param items sus productos.
+     * @return lo pagado en ese local.
+     */
     private static BigDecimal paid(Order order, long stallId, List<Item> items) {
         var amount = items.stream().map(CheckoutService::subtotal).reduce(BigDecimal.ZERO, BigDecimal::add);
         return Long.valueOf(stallId).equals(order.discountStallId()) ? amount.subtract(order.discount()) : amount;
     }
 
+    /**
+     * @param orderId pedido.
+     * @return la entrega con sus paradas.
+     */
     private CourierViews.Delivery view(long orderId) {
         var order = orders.find(orderId).orElseThrow(CourierService::missing);
         var stops = orders.parts(orderId).stream()
@@ -153,7 +201,13 @@ public class CourierService {
                 order.paymentMethod() == PaymentMethod.TRANSFER);
     }
 
-    // Un pedido de otro repartidor se responde como si no existiera.
+    /**
+     * Un pedido de otro repartidor se responde como si no existiera.
+     * @param orderId pedido.
+     * @param courierId repartidor.
+     * @param expected estado requerido.
+     * @return el pedido bloqueado, si es suyo.
+     */
     private Assignment own(long orderId, long courierId, OrderStatus expected) {
         var order = couriers.lock(orderId)
                 .filter(found -> Long.valueOf(courierId).equals(found.courierId()))
@@ -164,10 +218,15 @@ public class CourierService {
         return order;
     }
 
+    /**
+     * @param message motivo.
+     * @return error 409.
+     */
     private static ApiException conflict(String message) {
         return new ApiException(HttpStatus.CONFLICT, message);
     }
 
+    /** @return error 404. */
     private static ApiException missing() {
         return new ApiException(HttpStatus.NOT_FOUND, "No existe.");
     }

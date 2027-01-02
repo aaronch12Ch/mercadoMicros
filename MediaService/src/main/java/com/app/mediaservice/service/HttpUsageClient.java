@@ -28,6 +28,11 @@ public class HttpUsageClient implements UsageClient {
                 .build();
     }
 
+    /**
+     * Pregunta a catálogo y mercados.
+     * @param keys imágenes.
+     * @return las que están en uso.
+     */
     @Override
     public Set<String> used(List<String> keys) {
         var used = new HashSet<String>();

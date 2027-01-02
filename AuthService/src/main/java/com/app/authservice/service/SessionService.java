@@ -37,7 +37,11 @@ public class SessionService {
         this.clock = clock;
     }
 
-    /** Cada cuenta tiene una sola sesión: desde otro aparato no se entra mientras siga abierta. */
+    /**
+     * Cada cuenta tiene una sola sesión: desde otro aparato no se entra mientras siga abierta.
+     * @param account cuenta.
+     * @param device aparato que quiere entrar.
+     */
     void requireFree(Account account, String device) {
         var active = activeOf(account);
         if (active.isPresent() && !active.get().device().equals(fingerprint(device))) {
@@ -48,6 +52,13 @@ public class SessionService {
         }
     }
 
+    /**
+     * Abre la sesión y la deja como la única de la cuenta.
+     * @param account cuenta.
+     * @param sessionId id de la sesión.
+     * @param device aparato.
+     * @return el token y su duración.
+     */
     Responses.Session open(Account account, String sessionId, String device) {
         requireFree(account, device);
         // El mismo aparato vuelve a entrar, por ejemplo tras cerrar la app: lo anterior se cierra.
@@ -62,7 +73,11 @@ public class SessionService {
     private record Active(String sessionId, String device) {
     }
 
-    // Una sesión cerrada, o anterior a un cambio de contraseña, ya no ocupa la cuenta.
+    /**
+     * Una sesión cerrada, o anterior a un cambio de contraseña, ya no ocupa la cuenta.
+     * @param account cuenta.
+     * @return la sesión abierta, si la hay.
+     */
     private Optional<Active> activeOf(Account account) {
         return store.get(activeKey(account.id()))
                 .map(value -> value.split(":", -1))
@@ -71,19 +86,35 @@ public class SessionService {
                 .map(value -> new Active(value[1], value[2]));
     }
 
+    /**
+     * @param userId usuario.
+     * @return la clave donde se guarda su sesión abierta.
+     */
     private static String activeKey(long userId) {
         return "session:active:" + userId;
     }
 
-    // Sin identificador no se puede saber que es el mismo aparato.
+    /**
+     * Sin identificador no se puede saber que es el mismo aparato.
+     * @param device identificador del aparato, o null.
+     * @return su huella.
+     */
     private static String fingerprint(String device) {
         return Passwords.fingerprint(device == null ? UUID.randomUUID().toString() : device);
     }
 
+    /**
+     * @param account cuenta.
+     * @return cuánto dura su token: 8 horas el repartidor, 630 segundos los demás.
+     */
     private static Duration lifetimeOf(Account account) {
         return keepsLongToken(account) ? courierLifetime : shortLifetime;
     }
 
+    /**
+     * @param current token actual.
+     * @return un token nuevo de la misma sesión; lanza error si no quedan renovaciones.
+     */
     public Responses.Session renew(Jwt current) {
         int renewals = ((Number) current.getClaim("renewalsLeft")).intValue();
         if (renewals <= 0) {
@@ -98,15 +129,21 @@ public class SessionService {
         return issue(account, sessionId, renewals - 1);
     }
 
+    /** @param current token de la sesión que se cierra. */
     public void close(Jwt current) {
         close(current.getClaimAsString("sessionId"));
     }
 
+    /** @param sessionId sesión que se cierra. */
     void close(String sessionId) {
         store.put("session:closed:" + sessionId, "1", keepFor);
     }
 
-    /** Deja sin efecto, en todos los servicios, los tokens emitidos antes de esta versión. */
+    /**
+     * Deja sin efecto, en todos los servicios, los tokens emitidos antes de esta versión.
+     * @param userId usuario.
+     * @param version versión nueva de su cuenta.
+     */
     void publishVersion(long userId, int version) {
         var key = "account:version:" + userId;
         store.raise(key, version, keepFor);
@@ -123,6 +160,10 @@ public class SessionService {
         }
     }
 
+    /**
+     * @param token token.
+     * @return true si la sesión y la cuenta siguen válidas.
+     */
     public boolean isActive(Jwt token) {
         if (store.get("session:closed:" + token.getClaimAsString("sessionId")).isPresent()) {
             return false;
@@ -133,6 +174,12 @@ public class SessionService {
                 .isPresent();
     }
 
+    /**
+     * @param account cuenta.
+     * @param sessionId sesión.
+     * @param renewals renovaciones que quedan.
+     * @return el token firmado con su duración.
+     */
     private Responses.Session issue(Account account, String sessionId, int renewals) {
         var lifetime = lifetimeOf(account);
         var expiresAt = clock.instant().plus(lifetime);
@@ -143,8 +190,11 @@ public class SessionService {
         return new Responses.Session(token, expiresAt, lifetime.toSeconds(), renewals, roles);
     }
 
-    // Al repartidor no se le puede vencer el token a media entrega: la web le aplica los mismos avisos
-    // que a los demás y los detiene mientras lleva un pedido.
+    /**
+     * Al repartidor no se le puede vencer el token a media entrega: la web le aplica los mismos avisos que a los demás y los detiene mientras lleva un pedido.
+     * @param account cuenta.
+     * @return true si es repartidor y no además administrador o trabajador.
+     */
     private static boolean keepsLongToken(Account account) {
         return account.roles().contains(Role.COURIER)
                 && !account.roles().contains(Role.ADMIN) && !account.roles().contains(Role.WORKER);

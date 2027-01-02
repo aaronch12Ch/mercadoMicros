@@ -31,7 +31,14 @@ public class HttpNotifier implements Notifier {
         webUrl = properties.webUrl();
     }
 
-    // Sin reintentos: repetir podría mandar dos correos.
+    /**
+     * Pide al servicio de correo que envíe un mensaje.
+     * Sin reintentos: repetir podría mandar dos correos.
+     * @param kind tipo de correo.
+     * @param email destinatario.
+     * @param name nombre.
+     * @param value código o enlace.
+     */
     @Override
     public void send(Kind kind, String email, String name, String value) {
         var mail = new HashMap<>(Map.of("kind", kind.name(), "to", email, "name", name, "value", value));
