@@ -34,11 +34,21 @@ public class LetterController {
         this.letters = letters;
     }
 
+    /** @return las cartas. */
     @GetMapping("/api/v1/media/letters")
     List<LetterRepository.Letter> list() {
         return letters.all();
     }
 
+    /**
+     * Sube la carta firmada de un local o mercado.
+     * @param file archivo.
+     * @param ownerType local o mercado.
+     * @param ownerId su id.
+     * @param signer quién firmó.
+     * @param signedOn fecha de la firma.
+     * @param token quién la sube.
+     */
     @PostMapping(path = "/api/v1/media/letters", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void upload(@RequestPart("file") MultipartFile file, @RequestParam LetterRepository.OwnerType ownerType,
@@ -51,6 +61,11 @@ public class LetterController {
         letters.upload(file, ownerType, ownerId, signer.strip(), signedOn, Long.parseLong(token.getSubject()));
     }
 
+    /**
+     * @param letterId carta.
+     * @param token quién la descarga.
+     * @return el archivo, sin guardarse en caché.
+     */
     @GetMapping("/api/v1/media/letters/{letterId}/file")
     ResponseEntity<byte[]> file(@PathVariable long letterId, @AuthenticationPrincipal Jwt token) {
         var letter = letters.file(letterId, Long.parseLong(token.getSubject()));

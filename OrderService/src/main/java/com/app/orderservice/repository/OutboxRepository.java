@@ -21,7 +21,14 @@ public class OutboxRepository {
     public record Pending(UUID eventId, String type, String payload) {
     }
 
-    /** Se llama dentro de la misma transacción que cambia el pedido. */
+    /**
+     * Guarda un aviso pendiente en la misma transacción que cambia el pedido.
+     * Se llama dentro de la misma transacción que cambia el pedido.
+     * @param type tipo de aviso.
+     * @param orderId pedido.
+     * @param clientId cliente.
+     * @param stalls cuánto se pagó en cada local.
+     */
     public void add(OrderEvent.Type type, long orderId, long clientId, List<OrderEvent.StallAmount> stalls) {
         var event = new OrderEvent(UUID.randomUUID(), type, orderId, clientId, stalls);
         jdbc.sql("INSERT INTO outbox_events (event_id, event_type, version, payload) VALUES (?, ?, 1, ?::jsonb)")
@@ -29,6 +36,7 @@ public class OutboxRepository {
                 .update();
     }
 
+    /** @return hasta 100 avisos sin enviar. */
     public List<Pending> pending() {
         return jdbc.sql("""
                 SELECT event_id, event_type, payload::text AS payload FROM outbox_events
@@ -38,6 +46,7 @@ public class OutboxRepository {
                 .list();
     }
 
+    /** @param eventId aviso ya enviado. */
     public void published(UUID eventId) {
         jdbc.sql("UPDATE outbox_events SET published_at = now() WHERE event_id = ?").param(eventId).update();
     }

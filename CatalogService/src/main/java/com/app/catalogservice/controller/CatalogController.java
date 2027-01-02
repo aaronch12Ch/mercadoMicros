@@ -36,11 +36,16 @@ public class CatalogController {
         this.catalog = catalog;
     }
 
+    /** @return las categorías. */
     @GetMapping("/categories")
     List<Category> categories() {
         return catalog.categories();
     }
 
+    /**
+     * @param request nombre.
+     * @return el id nuevo.
+     */
     @Transactional
     @PostMapping("/categories")
     @PreAuthorize("hasRole('ADMIN')")
@@ -51,6 +56,10 @@ public class CatalogController {
         return Map.of("id", id);
     }
 
+    /**
+     * @param id categoría.
+     * @param request datos nuevos.
+     */
     @Transactional
     @PutMapping("/categories/{id}")
     @PreAuthorize("hasRole('ADMIN')")
@@ -61,6 +70,7 @@ public class CatalogController {
         audit.record("CATEGORY", "UPDATED", id, null, before, audit.snapshot("categories", id));
     }
 
+    /** @param id categoría que se borra. */
     @Transactional
     @DeleteMapping("/categories/{id}")
     @PreAuthorize("hasRole('ADMIN')")
@@ -71,11 +81,19 @@ public class CatalogController {
         audit.record("CATEGORY", "DELETED", id, null, before, null);
     }
 
+    /**
+     * @param page número de página.
+     * @return los productos.
+     */
     @GetMapping("/products")
     List<Product> products(@RequestParam(defaultValue = "0") int page) {
         return catalog.products(page);
     }
 
+    /**
+     * @param request datos del producto.
+     * @return el id nuevo.
+     */
     @Transactional
     @PostMapping("/products")
     @PreAuthorize("hasRole('ADMIN')")
@@ -86,6 +104,10 @@ public class CatalogController {
         return Map.of("id", id);
     }
 
+    /**
+     * @param id producto.
+     * @param request datos nuevos.
+     */
     @Transactional
     @PutMapping("/products/{id}")
     @PreAuthorize("hasRole('ADMIN')")
@@ -96,6 +118,7 @@ public class CatalogController {
         audit.record("PRODUCT", "UPDATED", id, null, before, audit.snapshot("products", id));
     }
 
+    /** @param id producto que se borra. */
     @Transactional
     @DeleteMapping("/products/{id}")
     @PreAuthorize("hasRole('ADMIN')")
@@ -106,6 +129,7 @@ public class CatalogController {
         audit.record("PRODUCT", "DELETED", id, null, before, null);
     }
 
+    /** @param found si existía; si no, error 404. */
     private static void require(boolean found) {
         if (!found) {
             throw new ApiException(HttpStatus.NOT_FOUND, "No existe.");

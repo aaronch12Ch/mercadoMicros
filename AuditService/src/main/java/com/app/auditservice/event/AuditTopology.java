@@ -13,21 +13,25 @@ public class AuditTopology {
 
     public static final String exchange = "audit.events";
 
+    /** @return el intercambio donde se publican los cambios. */
     @Bean
     TopicExchange auditExchange() {
         return new TopicExchange(exchange);
     }
 
+    /** @return la cola del historial, con cola de errores. */
     @Bean
     Queue auditQueue() {
         return QueueBuilder.durable("audit.entries").deadLetterExchange("").deadLetterRoutingKey("audit.entries.dead").build();
     }
 
+    /** @return la cola de los mensajes del historial que fallaron. */
     @Bean
     Queue auditDeadQueue() {
         return QueueBuilder.durable("audit.entries.dead").build();
     }
 
+    /** @return el enlace que manda todos los cambios a la cola del historial. */
     @Bean
     Binding auditBinding() {
         return BindingBuilder.bind(auditQueue()).to(auditExchange()).with("audit.#");

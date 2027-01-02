@@ -18,11 +18,13 @@ public class ChangeListener {
         this.json = json;
     }
 
+    /** @param message cambio que llega por RabbitMQ. */
     @RabbitListener(queues = "audit.entries")
     void receive(Message message) {
         apply(new String(message.getBody(), StandardCharsets.UTF_8));
     }
 
+    /** @param body el cambio en JSON. */
     public void apply(String body) {
         audit.add(json.readValue(body, ChangeEvent.class));
     }

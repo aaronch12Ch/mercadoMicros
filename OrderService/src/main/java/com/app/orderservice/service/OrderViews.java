@@ -15,6 +15,11 @@ public class OrderViews {
         this.orders = orders;
     }
 
+    /**
+     * @param order pedido.
+     * @param owner si lo ve su dueño (incluye el código de entrega).
+     * @return el pedido para mostrar.
+     */
     Responses.Order forClient(Order order, boolean owner) {
         var parts = orders.parts(order.id()).stream()
                 .map(part -> new Responses.Part(part.id(), part.stallId(), part.status(), part.rejectReason(),
@@ -27,6 +32,10 @@ public class OrderViews {
                 order.paidAt() != null, order.paidAmount());
     }
 
+    /**
+     * @param part parte de un local.
+     * @return lo que ve el local.
+     */
     Responses.StallOrder forStall(Part part) {
         var order = orders.find(part.orderId()).orElseThrow();
         return new Responses.StallOrder(part.id(), order.id(), part.status(), order.status(), order.createdAt(),

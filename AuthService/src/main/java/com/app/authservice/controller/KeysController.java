@@ -14,6 +14,7 @@ public class KeysController {
         this.tokens = tokens;
     }
 
+    /** @return la llave pública con la que los demás servicios verifican los tokens. */
     @GetMapping("/.well-known/jwks.json")
     Map<String, Object> publicKeys() {
         return tokens.publicKeys();

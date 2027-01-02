@@ -14,6 +14,10 @@ public class RedisSessionRegistry implements SessionRegistry {
         this.redis = redis;
     }
 
+    /**
+     * @param token token.
+     * @return true si la sesión sigue abierta y la versión de la cuenta coincide.
+     */
     @Override
     public boolean isActive(Jwt token) {
         if (Boolean.TRUE.equals(redis.hasKey("session:closed:" + token.getClaimAsString("sessionId")))) {

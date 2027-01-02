@@ -12,6 +12,7 @@ SERVICE = re.compile(r"[A-Z][A-Za-z0-9]*(Service|Gateway)")
 
 
 def problems(path):
+    """Recibe la ruta de un archivo y devuelve un texto por cada nombre no permitido."""
     *folders, name = path.split("/")
     for depth, folder in enumerate(folders):
         if not (CAMEL.fullmatch(folder) or (depth == 0 and SERVICE.fullmatch(folder))):
@@ -21,6 +22,7 @@ def problems(path):
 
 
 def main():
+    """Revisa todos los archivos del repositorio; termina con error si alguno no cumple."""
     command = ["git", "ls-files", "--cached", "--others", "--exclude-standard"]
     files = subprocess.run(command, capture_output=True, text=True, check=True).stdout.splitlines()
     found = [problem for path in files for problem in problems(path)]

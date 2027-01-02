@@ -23,11 +23,17 @@ public class S3ConsentStorage implements ConsentStorage {
         this.endpoint = endpoint;
     }
 
+    /** @return true si hay bucket y región configurados. */
     @Override
     public boolean enabled() {
         return !bucket.isBlank() && !region.isBlank();
     }
 
+    /**
+     * Guarda un archivo de texto en S3.
+     * @param key nombre.
+     * @param content texto.
+     */
     @Override
     public synchronized void put(String key, String content) {
         if (client == null) {

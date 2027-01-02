@@ -31,6 +31,10 @@ public class HttpUserDirectory implements UserDirectory {
     private record Found(List<String> roles) {
     }
 
+    /**
+     * @param userId usuario.
+     * @return true si es trabajador; error 503 si no se puede saber.
+     */
     @Override
     public boolean isWorker(long userId) {
         try {

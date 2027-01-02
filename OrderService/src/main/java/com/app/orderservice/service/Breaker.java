@@ -24,6 +24,13 @@ public class Breaker implements ClientHttpRequestInterceptor {
             .permittedNumberOfCallsInHalfOpenState(2)
             .build());
 
+    /**
+     * Corta las llamadas a un servicio que viene fallando, sin reintentar.
+     * @param request petición saliente.
+     * @param body cuerpo.
+     * @param execution la llamada real.
+     * @return la respuesta del otro servicio; lanza un error si el circuito está abierto o no contesta.
+     */
     @Override
     public ClientHttpResponse intercept(HttpRequest request, byte[] body, ClientHttpRequestExecution execution)
             throws IOException {

@@ -34,11 +34,21 @@ public class DeviceService {
         this.clock = clock;
     }
 
+    /**
+     * @param account cuenta.
+     * @return true si tiene límite de teléfonos (solo clientes).
+     */
     static boolean limited(Account account) {
         return account.roles().stream().allMatch(role -> role == Role.CLIENT);
     }
 
-    /** Abre la sesión sin código si el teléfono se confirmó en los últimos 30 días. */
+    /**
+     * Abre la sesión sin código si el teléfono se confirmó en los últimos 30 días.
+     * @param account cuenta.
+     * @param token llave del teléfono.
+     * @param deviceId identificador del aparato.
+     * @return la sesión, si el teléfono es de confianza.
+     */
     @Transactional
     public Optional<Responses.Session> openOnKnown(Account account, String token, String deviceId) {
         if (token == null || !limited(account)) {
@@ -55,7 +65,13 @@ public class DeviceService {
                 });
     }
 
-    /** Los teléfonos que hay que mostrar para quitar uno; vacío si este puede entrar. */
+    /**
+     * Los teléfonos que hay que mostrar para quitar uno; vacío si este puede entrar.
+     * @param account cuenta.
+     * @param token llave del teléfono.
+     * @param replace teléfono que se quiere quitar, o null.
+     * @return los teléfonos registrados, o vacío.
+     */
     @Transactional
     public List<Responses.Device> blocking(Account account, String token, Long replace) {
         if (!limited(account)) {
@@ -72,7 +88,15 @@ public class DeviceService {
         return found.stream().map(device -> view(device, null)).toList();
     }
 
-    /** Tras confirmar el código: guarda el teléfono y devuelve la llave con la que se le reconoce. */
+    /**
+     * Tras confirmar el código: guarda el teléfono y devuelve la llave con la que se le reconoce.
+     * @param account cuenta.
+     * @param token llave que ya tenía, o null.
+     * @param replace teléfono que se quita, o null.
+     * @param name nombre del equipo.
+     * @param sessionId sesión que se abre.
+     * @return la llave de este teléfono.
+     */
     @Transactional
     public String register(Account account, String token, Long replace, String name, String sessionId) {
         devices.lockAccount(account.id());
@@ -95,11 +119,21 @@ public class DeviceService {
         return created;
     }
 
+    /**
+     * @param userId usuario.
+     * @param currentSession sesión desde la que se pregunta.
+     * @return sus teléfonos, marcando el actual.
+     */
     @Transactional
     public List<Responses.Device> list(long userId, String currentSession) {
         return devices.of(userId).stream().map(device -> view(device, currentSession)).toList();
     }
 
+    /**
+     * Quita un teléfono del usuario.
+     * @param userId usuario.
+     * @param deviceId teléfono.
+     */
     @Transactional
     public void remove(long userId, long deviceId) {
         var device = devices.of(userId).stream().filter(found -> found.id() == deviceId).findFirst()
@@ -107,13 +141,22 @@ public class DeviceService {
         forget(userId, device);
     }
 
-    // Quitar un teléfono también cierra lo que tenga abierto.
+    /**
+     * Quitar un teléfono también cierra lo que tenga abierto.
+     * @param userId usuario.
+     * @param device teléfono que se borra.
+     */
     private void forget(long userId, DeviceRepository.Device device) {
         devices.delete(device.id());
         sessions.close(device.sessionId());
         log.info("event=device_removed userId={} deviceId={}", userId, device.id());
     }
 
+    /**
+     * @param device teléfono guardado.
+     * @param currentSession sesión actual.
+     * @return cómo se le muestra a la persona.
+     */
     private static Responses.Device view(DeviceRepository.Device device, String currentSession) {
         return new Responses.Device(device.id(), device.name(), device.lastUsedAt(),
                 device.sessionId().equals(currentSession));

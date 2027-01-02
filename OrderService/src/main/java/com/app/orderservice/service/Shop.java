@@ -23,10 +23,22 @@ public interface Shop {
         }
     }
 
+    /**
+     * @param marketId mercado.
+     * @return sus datos para pedir, si existe.
+     */
     Optional<Market> market(long marketId);
 
-    /** Solo devuelve las ofertas que existen. */
+    /**
+     * Solo devuelve las ofertas que existen.
+     * @param ids productos de local.
+     * @return las ofertas que existen.
+     */
     List<Offer> offers(List<Long> ids);
 
+    /**
+     * @param userId trabajador.
+     * @return su local, si tiene.
+     */
     Optional<Long> stallOf(long userId);
 }

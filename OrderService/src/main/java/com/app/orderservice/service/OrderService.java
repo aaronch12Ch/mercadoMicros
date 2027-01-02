@@ -40,21 +40,43 @@ public class OrderService {
         this.shop = shop;
     }
 
+    /**
+     * @param userId quién pregunta.
+     * @param administrator si es administrador.
+     * @param page número de página.
+     * @return los pedidos que puede ver.
+     */
     public List<Responses.Order> list(long userId, boolean administrator, int page) {
         return orders.page(administrator ? null : userId, page).stream()
                 .map(order -> views.forClient(order, order.clientId() == userId))
                 .toList();
     }
 
+    /**
+     * @param userId quién pregunta.
+     * @param administrator si es administrador.
+     * @param id pedido.
+     * @return el pedido.
+     */
     public Responses.Order get(long userId, boolean administrator, long id) {
         var order = visible(orders.find(id).orElse(null), userId, administrator);
         return views.forClient(order, order.clientId() == userId);
     }
 
+    /**
+     * @param userId trabajador.
+     * @param page número de página.
+     * @return los pedidos de su local.
+     */
     public List<Responses.StallOrder> ofWorker(long userId, int page) {
         return orders.partsOfStall(stallOf(userId), page).stream().map(views::forStall).toList();
     }
 
+    /**
+     * @param userId trabajador.
+     * @param partId parte pendiente.
+     * @return la parte aceptada.
+     */
     @Transactional
     public Responses.StallOrder accept(long userId, long partId) {
         var order = open(ownPart(userId, partId).orderId());
@@ -65,6 +87,11 @@ public class OrderService {
         return views.forStall(orders.part(partId).orElseThrow());
     }
 
+    /**
+     * @param userId trabajador.
+     * @param partId parte aceptada.
+     * @return la parte lista.
+     */
     @Transactional
     public Responses.StallOrder ready(long userId, long partId) {
         var order = open(ownPart(userId, partId).orderId());
@@ -75,6 +102,12 @@ public class OrderService {
         return views.forStall(orders.part(partId).orElseThrow());
     }
 
+    /**
+     * @param userId trabajador.
+     * @param partId parte.
+     * @param reason motivo.
+     * @return la parte rechazada.
+     */
     @Transactional
     public Responses.StallOrder reject(long userId, long partId, String reason) {
         var order = open(ownPart(userId, partId).orderId());
@@ -99,6 +132,11 @@ public class OrderService {
         return views.forStall(orders.part(partId).orElseThrow());
     }
 
+    /**
+     * @param userId cliente.
+     * @param id pedido con decisión pendiente.
+     * @return el pedido con el total recalculado.
+     */
     @Transactional
     public Responses.Order carryOn(long userId, long id) {
         var order = visible(orders.lock(id).orElse(null), userId, false);
@@ -114,6 +152,13 @@ public class OrderService {
         return views.forClient(orders.find(id).orElseThrow(), true);
     }
 
+    /**
+     * @param userId quién cancela.
+     * @param administrator si es administrador.
+     * @param id pedido.
+     * @param reason motivo.
+     * @return el pedido cancelado.
+     */
     @Transactional
     public Responses.Order cancel(long userId, boolean administrator, long id, String reason) {
         var order = visible(orders.lock(id).orElse(null), userId, administrator);
@@ -132,12 +177,22 @@ public class OrderService {
         return views.forClient(orders.find(id).orElseThrow(), order.clientId() == userId);
     }
 
+    /**
+     * Si usó premio, deja el aviso para devolver los puntos.
+     * @param order pedido.
+     */
     private void returnPoints(Order order) {
         if (order.discountStallId() != null) {
             outbox.add(OrderEvent.Type.REDEMPTION_CANCELLED, order.id(), order.clientId(), List.of());
         }
     }
 
+    /**
+     * Pasa el pedido a listo si todos los locales terminaron.
+     * @param order pedido.
+     * @param decisionPending si falta que el cliente decida.
+     * @param total total.
+     */
     private void finishIfReady(Order order, boolean decisionPending, BigDecimal total) {
         boolean ready = !decisionPending && orders.parts(order.id()).stream()
                 .allMatch(part -> part.status() == PartStatus.READY || part.status() == PartStatus.REJECTED);
@@ -146,28 +201,51 @@ public class OrderService {
         }
     }
 
+    /**
+     * @param userId trabajador.
+     * @return su local; error si no tiene.
+     */
     private long stallOf(long userId) {
         return shop.stallOf(userId)
                 .orElseThrow(() -> new ApiException(HttpStatus.FORBIDDEN, "No tienes un local asignado."));
     }
 
-    // Una parte ajena se responde igual que una que no existe.
+    /**
+     * Una parte ajena se responde igual que una que no existe.
+     * @param userId trabajador.
+     * @param partId parte.
+     * @return la parte, si es de su local.
+     */
     private Part ownPart(long userId, long partId) {
         long stall = stallOf(userId);
         return orders.part(partId).filter(part -> part.stallId() == stall)
                 .orElseThrow(OrderService::missing);
     }
 
+    /**
+     * @param orderId pedido.
+     * @return el pedido bloqueado, si aún se puede surtir.
+     */
     private Order open(long orderId) {
         var order = orders.lock(orderId).orElseThrow(OrderService::missing);
         require(isOpen(order) && !order.awaitingPayment());
         return order;
     }
 
+    /**
+     * @param order pedido.
+     * @return true si sigue en preparación.
+     */
     private static boolean isOpen(Order order) {
         return order.status() == OrderStatus.PLACED || order.status() == OrderStatus.PREPARING;
     }
 
+    /**
+     * @param order pedido, o null.
+     * @param userId quién pregunta.
+     * @param administrator si es administrador.
+     * @return el pedido; error 404 si no le toca verlo.
+     */
     private static Order visible(Order order, long userId, boolean administrator) {
         if (order == null || !administrator && order.clientId() != userId) {
             throw missing();
@@ -175,12 +253,14 @@ public class OrderService {
         return order;
     }
 
+    /** @param allowed si el cambio es válido; si no, error 409. */
     private static void require(boolean allowed) {
         if (!allowed) {
             throw new ApiException(HttpStatus.CONFLICT, "El pedido ya no admite ese cambio.");
         }
     }
 
+    /** @return error 404. */
     private static ApiException missing() {
         return new ApiException(HttpStatus.NOT_FOUND, "No existe.");
     }

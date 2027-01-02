@@ -21,6 +21,12 @@ public class ServiceSecretFilter extends OncePerRequestFilter {
         this.secret = secret.getBytes(StandardCharsets.UTF_8);
     }
 
+    /**
+     * Reconoce a otro servicio propio por su secreto.
+     * @param request petición.
+     * @param response respuesta.
+     * @param chain siguientes filtros.
+     */
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {

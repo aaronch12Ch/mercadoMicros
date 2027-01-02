@@ -34,12 +34,20 @@ public class HttpStallDirectory implements StallDirectory {
     private record Member(long stallId) {
     }
 
+    /**
+     * @param userId trabajador.
+     * @return su local, si tiene.
+     */
     @Override
     public Optional<Long> stallOf(long userId) {
         return ask(() -> Optional.of(client.get().uri("/internal/members/{id}", userId)
                 .retrieve().body(Member.class).stallId()), Optional.empty());
     }
 
+    /**
+     * @param stallId local.
+     * @return true si existe.
+     */
     @Override
     public boolean exists(long stallId) {
         return ask(() -> {
@@ -48,12 +56,21 @@ public class HttpStallDirectory implements StallDirectory {
         }, false);
     }
 
+    /**
+     * @param marketId mercado.
+     * @return los ids de sus locales.
+     */
     @Override
     public List<Long> stallsOfMarket(long marketId) {
         return ask(() -> client.get().uri("/internal/markets/{id}/stalls", marketId)
                 .retrieve().body(new ParameterizedTypeReference<List<Long>>() { }), List.of());
     }
 
+    /**
+     * @param call consulta.
+     * @param whenMissing qué devolver si responde 404.
+     * @return la respuesta; error 503 si no contesta.
+     */
     private static <T> T ask(Supplier<T> call, T whenMissing) {
         try {
             return call.get();

@@ -22,6 +22,11 @@ DEVICE = 'SeedQa'
 
 
 def send(method, url, body=None, token=None, raw=None, kind='application/json'):
+    """Hace una petición HTTP.
+
+    Recibe método, dirección y, opcionales, cuerpo, token, bytes y tipo de contenido.
+    Devuelve el JSON de la respuesta, o None si no trae; lanza RuntimeError si falla.
+    """
     data = raw if raw is not None else (None if body is None else json.dumps(body).encode())
     request = urllib.request.Request(url, data=data, method=method)
     if data is not None:
@@ -37,14 +42,17 @@ def send(method, url, body=None, token=None, raw=None, kind='application/json'):
 
 
 def api(method, path, **options):
+    """Como send, pero recibe solo la ruta de la API local."""
     return send(method, API + path, **options)
 
 
 def mailbox(address):
+    """Recibe un correo y devuelve la dirección para buscar sus mensajes en Mailpit."""
     return MAIL + '/search?query=' + urllib.parse.quote(f'to:{address}')
 
 
 def last_mail(address):
+    """Recibe un correo y devuelve su último mensaje; espera hasta 40 segundos."""
     for _ in range(40):
         found = send('GET', mailbox(address))['messages']
         if found:
@@ -54,10 +62,12 @@ def last_mail(address):
 
 
 def link_token(address):
+    """Recibe un correo y devuelve el código del enlace que le llegó."""
     return re.search(r'href="[^"]*#([^"]+)"', last_mail(address)['HTML']).group(1)
 
 
 def login(address):
+    """Recibe un correo de prueba, entra con el código que llega y devuelve el token de sesión."""
     send('DELETE', mailbox(address))
     challenge = api('POST', '/auth/login', body={'email': address, 'password': PASSWORD, 'deviceId': DEVICE})
     code = re.search(r'\b\d{6}\b', last_mail(address)['Text']).group(0)
@@ -66,14 +76,17 @@ def login(address):
 
 
 def listed(data):
+    """Recibe una respuesta de la API y devuelve su lista, venga paginada o no."""
     return data['content'] if isinstance(data, dict) else data
 
 
 def find(items, **wanted):
+    """Recibe una lista y los valores buscados; devuelve el primer elemento que coincide, o None."""
     return next((item for item in items if all(item.get(key) == value for key, value in wanted.items())), None)
 
 
 def upload_letter(token, stall_id):
+    """Recibe el token del administrador y el id de un local, y le sube una carta de prueba."""
     mark = uuid.uuid4().hex
     fields = {'ownerType': 'STALL', 'ownerId': stall_id, 'signer': 'Persona de Prueba', 'signedOn': TERMS}
     body = ''.join(f'--{mark}\r\nContent-Disposition: form-data; name="{key}"\r\n\r\n{value}\r\n' for key, value in fields.items())
@@ -82,6 +95,10 @@ def upload_letter(token, stall_id):
 
 
 def account(admin, address, name, role):
+    """Crea la cuenta si no existe.
+
+    Recibe el token del administrador, correo, nombre y rol; devuelve el usuario.
+    """
     user = find(listed(api('GET', '/users', token=admin)), email=address)
     if user is None:
         api('POST', '/users', token=admin, body={'name': name, 'email': address, 'role': role})
@@ -91,6 +108,7 @@ def account(admin, address, name, role):
 
 
 def main():
+    """Crea todos los usuarios y datos de prueba y comprueba que las cuentas entran."""
     admin = login(ADMIN)
     worker = account(admin, WORKER, 'Local QA', 'WORKER')
     account(admin, COURIER, 'Repartidor QA', 'COURIER')

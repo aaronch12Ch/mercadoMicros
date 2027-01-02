@@ -64,6 +64,16 @@ public class TokenService {
                 time, new JwtIssuerValidator(properties.issuer()), audience));
     }
 
+    /**
+     * Firma un token de sesión.
+     * @param userId usuario.
+     * @param roles roles.
+     * @param sessionId sesión.
+     * @param accountVersion versión de la cuenta.
+     * @param renewalsLeft renovaciones que quedan.
+     * @param expiresAt cuándo vence.
+     * @return el token.
+     */
     public String issue(long userId, List<String> roles, String sessionId, int accountVersion, int renewalsLeft,
             Instant expiresAt) {
         var claims = JwtClaimsSet.builder()
@@ -80,14 +90,24 @@ public class TokenService {
         return encoder.encode(JwtEncoderParameters.from(claims)).getTokenValue();
     }
 
+    /**
+     * @param token token recibido.
+     * @return su contenido; lanza error si no es válido.
+     */
     public Jwt decode(String token) {
         return decoder.decode(token);
     }
 
+    /** @return la llave pública. */
     public Map<String, Object> publicKeys() {
         return publicKeys;
     }
 
+    /**
+     * @param configured llave privada configurada.
+     * @param environment ambiente (en local o pruebas se genera una).
+     * @return la llave privada.
+     */
     private static RSAPrivateCrtKey loadKey(String configured, Environment environment)
             throws GeneralSecurityException {
         if (configured == null || configured.isBlank()) {

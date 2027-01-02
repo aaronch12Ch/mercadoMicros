@@ -21,7 +21,11 @@ public class AuditService {
         this.transaction = transaction;
     }
 
-    /** Puede llegar repetido: se escribe una sola vez. */
+    /**
+     * Escribe un cambio en el historial, una sola vez.
+     * Puede llegar repetido: se escribe una sola vez.
+     * @param event cambio.
+     */
     public void add(ChangeEvent event) {
         if (entries.processed(event.eventId())) {
             return;
@@ -35,6 +39,14 @@ public class AuditService {
         });
     }
 
+    /**
+     * @param entity tipo, o null.
+     * @param action acción, o null.
+     * @param from desde, o null.
+     * @param to hasta, o null.
+     * @param page número de página.
+     * @return las entradas.
+     */
     public List<Entry> find(String entity, String action, Instant from, Instant to, int page) {
         return entries.find(entity, action, from, to, page);
     }

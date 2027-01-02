@@ -4,8 +4,6 @@ import com.app.marketservice.dto.Requests;
 import com.app.marketservice.model.Delivery;
 import com.app.marketservice.model.Market;
 import com.app.marketservice.model.MarketSummary;
-import com.app.marketservice.model.Stall;
-import com.app.marketservice.model.StallState;
 import com.app.marketservice.model.Zone;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -18,7 +16,7 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class MarketRepository {
 
-    private static final int pageSize = 50;
+    static final int pageSize = 50;
 
     private final JdbcClient jdbc;
 
@@ -26,11 +24,19 @@ public class MarketRepository {
         this.jdbc = jdbc;
     }
 
+    /**
+     * @param page número de página.
+     * @return las zonas.
+     */
     public List<Zone> zones(int page) {
         return jdbc.sql("SELECT * FROM zones ORDER BY id LIMIT ? OFFSET ?")
                 .params(pageSize, offset(page)).query(Zone.class).list();
     }
 
+    /**
+     * @param zone datos; sin tarifas usa 2 km incluidos y $7 por km.
+     * @return el id nuevo.
+     */
     public long createZone(Requests.Zone zone) {
         return jdbc.sql("""
                 INSERT INTO zones (name, delivery_fee, included_km, fee_per_km)
@@ -39,6 +45,11 @@ public class MarketRepository {
                 .query(Long.class).single();
     }
 
+    /**
+     * @param id zona.
+     * @param zone datos.
+     * @return true si existía.
+     */
     public boolean updateZone(long id, Requests.Zone zone) {
         return jdbc.sql("""
                 UPDATE zones SET name = ?, delivery_fee = ?,
@@ -49,10 +60,19 @@ public class MarketRepository {
                 .update() == 1;
     }
 
+    /**
+     * @param id zona.
+     * @return true si se borró.
+     */
     public boolean deleteZone(long id) {
         return jdbc.sql("DELETE FROM zones WHERE id = ?").param(id).update() == 1;
     }
 
+    /**
+     * @param zoneId zona, o null.
+     * @param page número de página.
+     * @return los mercados.
+     */
     public List<Market> markets(Long zoneId, int page) {
         return jdbc.sql("""
                 SELECT * FROM markets WHERE CAST(:zone AS BIGINT) IS NULL OR zone_id = :zone
@@ -61,10 +81,18 @@ public class MarketRepository {
                 .query(MarketRepository::toMarket).list();
     }
 
+    /**
+     * @param id mercado.
+     * @return el mercado, si existe.
+     */
     public Optional<Market> market(long id) {
         return jdbc.sql("SELECT * FROM markets WHERE id = ?").param(id).query(MarketRepository::toMarket).optional();
     }
 
+    /**
+     * @param market datos.
+     * @return el id nuevo.
+     */
     public long createMarket(Requests.Market market) {
         return jdbc.sql("""
                 INSERT INTO markets (zone_id, name, address, latitude, longitude, photos)
@@ -74,6 +102,11 @@ public class MarketRepository {
                 .query(Long.class).single();
     }
 
+    /**
+     * @param id mercado.
+     * @param market datos.
+     * @return true si existía.
+     */
     public boolean updateMarket(long id, Requests.Market market) {
         return jdbc.sql("""
                 UPDATE markets SET zone_id = ?, name = ?, address = ?, latitude = ?, longitude = ?,
@@ -83,80 +116,18 @@ public class MarketRepository {
                 .update() == 1;
     }
 
+    /**
+     * @param id mercado.
+     * @return true si se borró.
+     */
     public boolean deleteMarket(long id) {
         return jdbc.sql("DELETE FROM markets WHERE id = ?").param(id).update() == 1;
     }
 
-    public List<Stall> stalls(Long marketId, int page, boolean includeHidden) {
-        return jdbc.sql("""
-                SELECT * FROM stalls
-                WHERE (CAST(:market AS BIGINT) IS NULL OR market_id = :market) AND (:all OR authorized)
-                ORDER BY id LIMIT :size OFFSET :offset""")
-                .param("all", includeHidden).param("market", marketId).param("size", pageSize).param("offset", offset(page))
-                .query(Stall.class).list();
-    }
-
-    public Optional<Stall> stall(long id) {
-        return jdbc.sql("SELECT * FROM stalls WHERE id = ?").param(id).query(Stall.class).optional();
-    }
-
-    public long createStall(Requests.Stall stall) {
-        return jdbc.sql("""
-                INSERT INTO stalls (market_id, name, number, image_url, image_url2)
-                VALUES (?, ?, ?, ?, ?) RETURNING id""")
-                .params(stall.marketId(), stall.name().strip(), stall.number().strip(), stall.imageUrl(),
-                        stall.imageUrl2())
-                .query(Long.class).single();
-    }
-
-    /** Falso si alguien más guardó después de que se leyó esa versión. */
-    public boolean updateStall(long id, Requests.Stall stall) {
-        return jdbc.sql("""
-                UPDATE stalls SET market_id = ?, name = ?, number = ?, image_url = ?, image_url2 = ?,
-                    version = version + 1
-                WHERE id = ? AND version = ?""")
-                .params(stall.marketId(), stall.name().strip(), stall.number().strip(), stall.imageUrl(),
-                        stall.imageUrl2(), id, stall.version())
-                .update() == 1;
-    }
-
-    // Abrir o cerrar no cambia la versión: no debe estorbar a quien edita los datos.
-    public void setOpen(long id, boolean open) {
-        jdbc.sql("UPDATE stalls SET open = ? WHERE id = ?").params(open, id).update();
-    }
-
-    public void authorize(long id) {
-        jdbc.sql("UPDATE stalls SET authorized = TRUE WHERE id = ?").param(id).update();
-    }
-
-    public boolean deleteStall(long id) {
-        return jdbc.sql("DELETE FROM stalls WHERE id = ?").param(id).update() == 1;
-    }
-
-    public List<Long> members(long stallId) {
-        return jdbc.sql("SELECT user_id FROM stall_members WHERE stall_id = ? ORDER BY user_id")
-                .param(stallId).query(Long.class).list();
-    }
-
-    public void addMember(long stallId, long userId) {
-        jdbc.sql("INSERT INTO stall_members (stall_id, user_id) VALUES (?, ?)").params(stallId, userId).update();
-    }
-
-    public boolean removeMember(long stallId, long userId) {
-        return jdbc.sql("DELETE FROM stall_members WHERE stall_id = ? AND user_id = ?")
-                .params(stallId, userId).update() == 1;
-    }
-
-    public Optional<Long> stallOf(long userId) {
-        return jdbc.sql("SELECT stall_id FROM stall_members WHERE user_id = ?")
-                .param(userId).query(Long.class).optional();
-    }
-
-    public List<Long> stallIds(long marketId) {
-        return jdbc.sql("SELECT id FROM stalls WHERE market_id = ? ORDER BY id")
-                .param(marketId).query(Long.class).list();
-    }
-
+    /**
+     * @param marketId mercado.
+     * @return tarifas de su zona y su ubicación.
+     */
     public Optional<Delivery> delivery(long marketId) {
         return jdbc.sql("""
                 SELECT z.delivery_fee, z.included_km, z.fee_per_km, m.latitude, m.longitude
@@ -164,16 +135,19 @@ public class MarketRepository {
                 .param(marketId).query(Delivery.class).optional();
     }
 
-    public List<StallState> stallStates(long marketId) {
-        return jdbc.sql("SELECT id, open AND authorized AS open FROM stalls WHERE market_id = ?")
-                .param(marketId).query(StallState.class).list();
-    }
-
+    /**
+     * @param zoneId zona.
+     * @return true si existe.
+     */
     public boolean zoneExists(long zoneId) {
         return jdbc.sql("SELECT EXISTS (SELECT 1 FROM zones WHERE id = ?)")
                 .param(zoneId).query(Boolean.class).single();
     }
 
+    /**
+     * @param zoneId zona.
+     * @return el resumen de sus mercados.
+     */
     public List<MarketSummary> summaries(long zoneId) {
         return jdbc.sql("SELECT id FROM markets WHERE zone_id = ? ORDER BY id")
                 .param(zoneId).query(Long.class).list().stream()
@@ -181,12 +155,20 @@ public class MarketRepository {
                 .toList();
     }
 
+    /**
+     * @param marketId mercado.
+     * @return nombre, dirección y locales.
+     */
     public Optional<MarketSummary> summary(long marketId) {
         return market(marketId).map(found -> new MarketSummary(found.id(), found.name(), found.address(),
                 jdbc.sql("SELECT id, name, number FROM stalls WHERE market_id = ? ORDER BY id")
                         .param(marketId).query(MarketSummary.Spot.class).list()));
     }
 
+    /**
+     * @param keys claves de imágenes.
+     * @return las que usa algún local o mercado.
+     */
     public List<String> usedImages(Collection<String> keys) {
         return keys.stream()
                 .filter(key -> jdbc.sql("""
@@ -198,17 +180,30 @@ public class MarketRepository {
                 .toList();
     }
 
+    /**
+     * @param row fila.
+     * @param index posición.
+     * @return el mercado.
+     */
     private static Market toMarket(ResultSet row, int index) throws SQLException {
         return new Market(row.getLong("id"), row.getLong("zone_id"), row.getString("name"), row.getString("address"),
                 row.getObject("latitude", Double.class), row.getObject("longitude", Double.class),
                 List.of((String[]) row.getArray("photos").getArray()));
     }
 
+    /**
+     * @param photos lista, o null.
+     * @return arreglo, o null.
+     */
     private static String[] array(List<String> photos) {
         return photos == null ? null : photos.toArray(String[]::new);
     }
 
-    private static long offset(int page) {
+    /**
+     * @param page número de página.
+     * @return cuántas filas saltar.
+     */
+    static long offset(int page) {
         return (long) Math.max(0, page) * pageSize;
     }
 }

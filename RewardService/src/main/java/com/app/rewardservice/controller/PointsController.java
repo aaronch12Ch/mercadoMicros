@@ -24,12 +24,21 @@ public class PointsController {
         this.points = points;
     }
 
+    /**
+     * @param page número de página.
+     * @param token cliente.
+     * @return sus puntos en cada local.
+     */
     @GetMapping("/api/v1/rewards/balances")
     @PreAuthorize("hasRole('CLIENT')")
     List<Balance> balances(@RequestParam(defaultValue = "0") int page, @AuthenticationPrincipal Jwt token) {
         return points.balances(Long.parseLong(token.getSubject()), page);
     }
 
+    /**
+     * @param request pedido, premio y compra por local.
+     * @return el local y el descuento.
+     */
     @PostMapping("/internal/redemptions")
     @PreAuthorize("hasRole('SERVICE')")
     Responses.Redemption redeem(@Valid @RequestBody Requests.Redemption request) {

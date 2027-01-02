@@ -44,6 +44,12 @@ public class LoginService {
         this.decoyHash = encoder.encode(Passwords.randomToken());
     }
 
+    /**
+     * Comprueba correo y contraseña.
+     * @param request datos del acceso.
+     * @param address IP.
+     * @return el reto del código, o la sesión si el teléfono es conocido.
+     */
     public Responses.Access login(Requests.Login request, String address) {
         var email = Passwords.normalizeEmail(request.email());
         var attempt = attempts.start(email, address);
@@ -72,10 +78,18 @@ public class LoginService {
         return Responses.Access.challenge(challengeId);
     }
 
+    /** @param challengeId reto al que se le manda otro código. */
     public void resend(String challengeId) {
         sendCode(accountOf(challengeId), challengeId);
     }
 
+    /**
+     * Comprueba el código y abre la sesión.
+     * @param request reto, código y aparato.
+     * @param address IP.
+     * @param deviceName nombre del equipo.
+     * @return la sesión, o los teléfonos si hay que quitar uno.
+     */
     public Responses.Access verify(Requests.Verify request, String address, String deviceName) {
         var challengeId = request.challengeId();
         var account = accountOf(challengeId);
@@ -108,6 +122,11 @@ public class LoginService {
         return Responses.Access.open(sessions.open(account, sessionId, request.deviceId()), deviceToken);
     }
 
+    /**
+     * Genera un código, lo envía y anula el anterior.
+     * @param account cuenta.
+     * @param challengeId reto.
+     */
     private void sendCode(Account account, String challengeId) {
         var countKey = "codes:" + account.id();
         if (store.increment(countKey, window) > maxCodes) {
@@ -129,6 +148,10 @@ public class LoginService {
         store.delete("code:errors:" + challengeId);
     }
 
+    /**
+     * @param challengeId reto.
+     * @return la cuenta que lo pidió; lanza error si venció.
+     */
     private Account accountOf(String challengeId) {
         return store.get("challenge:" + challengeId)
                 .map(value -> value.split(":"))
@@ -138,6 +161,7 @@ public class LoginService {
                 .orElseThrow(LoginService::expired);
     }
 
+    /** @return el error de código vencido. */
     private static ApiException expired() {
         return new ApiException(HttpStatus.GONE, "El código venció. Vuelve a iniciar sesión.");
     }

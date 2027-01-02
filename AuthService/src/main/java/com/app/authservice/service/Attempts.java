@@ -20,18 +20,31 @@ public class Attempts {
         this.store = store;
     }
 
-    /** Se cuenta antes de comprobar para que las peticiones en paralelo no se salten el límite. */
+    /**
+     * Se cuenta antes de comprobar para que las peticiones en paralelo no se salten el límite.
+     * @param email correo.
+     * @param address IP.
+     * @return el intento contado; lanza error si ya se pasó del límite.
+     */
     Attempt start(String email, String address) {
         var emailKey = emailKey(email, address);
         var addressKey = "fail:address:" + address;
         return new Attempt(emailKey, count(emailKey, maxPerEmail), addressKey, count(addressKey, maxPerAddress));
     }
 
+    /**
+     * Descuenta un intento que salió bien.
+     * @param attempt intento.
+     */
     void succeeded(Attempt attempt) {
         store.decrement(attempt.emailKey());
         store.decrement(attempt.addressKey());
     }
 
+    /**
+     * Si se llegó al máximo, empieza el bloqueo.
+     * @param attempt intento.
+     */
     void failed(Attempt attempt) {
         if (attempt.byEmail() >= maxPerEmail) {
             store.expire(attempt.emailKey(), window);
@@ -41,15 +54,28 @@ public class Attempts {
         }
     }
 
+    /**
+     * Borra los fallos de ese correo desde esa IP.
+     * @param email correo.
+     * @param address IP.
+     */
     void reset(String email, String address) {
         store.delete(emailKey(email, address));
     }
 
-    /** Desbloquear cambia la clave de la cuenta, así que sus contadores anteriores dejan de contar. */
+    /**
+     * Desbloquear cambia la clave de la cuenta, así que sus contadores anteriores dejan de contar.
+     * @param email cuenta que se desbloquea.
+     */
     void unlock(String email) {
         store.put("unlock:" + email, Passwords.randomToken(), window);
     }
 
+    /**
+     * @param key contador.
+     * @param limit máximo.
+     * @return cuántos van; lanza error 429 si se pasa.
+     */
     private long count(String key, int limit) {
         long count = store.increment(key, window);
         if (count > limit) {
@@ -60,6 +86,11 @@ public class Attempts {
         return count;
     }
 
+    /**
+     * @param email correo.
+     * @param address IP.
+     * @return la clave del contador de esa pareja.
+     */
     private String emailKey(String email, String address) {
         return "fail:email:" + email + "|" + store.get("unlock:" + email).orElse("") + "|" + address;
     }

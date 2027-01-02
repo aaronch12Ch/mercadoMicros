@@ -1,6 +1,6 @@
 package com.app.marketservice.event;
 
-import com.app.marketservice.repository.MarketRepository;
+import com.app.marketservice.repository.StallRepository;
 import java.nio.charset.StandardCharsets;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -15,19 +15,24 @@ public class UserChangeListener {
 
     private static final Logger log = LoggerFactory.getLogger(UserChangeListener.class);
 
-    private final MarketRepository markets;
+    private final StallRepository stallData;
     private final JsonMapper json;
 
-    UserChangeListener(MarketRepository markets, JsonMapper json) {
-        this.markets = markets;
+    UserChangeListener(JsonMapper json, StallRepository stallData) {
+        this.stallData = stallData;
         this.json = json;
     }
 
+    /** @param message aviso de un cambio de usuario. */
     @RabbitListener(queues = "market.users")
     void receive(Message message) {
         apply(new String(message.getBody(), StandardCharsets.UTF_8));
     }
 
+    /**
+     * Libera el local de quien se eliminó o dejó de ser trabajador.
+     * @param body el cambio en JSON.
+     */
     public void apply(String body) {
         var event = json.readTree(body);
         var action = event.path("action").asString();
@@ -35,8 +40,8 @@ public class UserChangeListener {
                 || action.equals("ROLE_CHANGED") && !event.path("newValue").path("role").asString().equals("WORKER");
         if (leftTheJob) {
             long userId = event.path("entityId").asLong();
-            markets.stallOf(userId).ifPresent(stall -> {
-                markets.removeMember(stall, userId);
+            stallData.stallOf(userId).ifPresent(stall -> {
+                stallData.removeMember(stall, userId);
                 log.info("event=member_released stallId={} userId={}", stall, userId);
             });
         }

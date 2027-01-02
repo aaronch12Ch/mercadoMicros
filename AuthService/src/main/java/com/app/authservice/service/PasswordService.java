@@ -39,7 +39,10 @@ public class PasswordService {
         this.background = background;
     }
 
-    /** Todo ocurre en segundo plano: responde igual de rápido exista o no la cuenta. */
+    /**
+     * Todo ocurre en segundo plano: responde igual de rápido exista o no la cuenta.
+     * @param email cuenta a la que se le manda el enlace, si existe.
+     */
     public void recover(String email) {
         var normalized = Passwords.normalizeEmail(email);
         background.execute(() -> {
@@ -51,6 +54,13 @@ public class PasswordService {
         });
     }
 
+    /**
+     * Cambia la contraseña y cierra las sesiones.
+     * @param userId usuario.
+     * @param current contraseña actual.
+     * @param next contraseña nueva.
+     * @param address IP.
+     */
     public void change(long userId, String current, String next, String address) {
         var account = accounts.findById(userId).orElseThrow();
         var attempt = attempts.start(account.email(), address);
@@ -65,6 +75,10 @@ public class PasswordService {
         log.info("event=password_changed userId={}", userId);
     }
 
+    /**
+     * Envía el enlace de recuperación (máximo 3 por hora).
+     * @param account cuenta.
+     */
     private void sendRecovery(Account account) {
         if (store.increment("recoveries:" + account.id(), Duration.ofHours(1)) > maxRecoveries) {
             return;

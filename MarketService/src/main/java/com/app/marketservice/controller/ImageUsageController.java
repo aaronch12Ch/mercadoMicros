@@ -17,6 +17,10 @@ public class ImageUsageController {
         this.data = data;
     }
 
+    /**
+     * @param keys imágenes por borrar.
+     * @return las que algún mercado o local usa.
+     */
     @PostMapping("/internal/images/used")
     @PreAuthorize("hasRole('SERVICE')")
     List<String> used(@RequestBody List<String> keys) {

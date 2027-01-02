@@ -28,6 +28,7 @@ public class CleanupService {
         this.clock = clock;
     }
 
+    /** Revisa todas las imágenes y borra las abandonadas. */
     @Scheduled(fixedDelayString = "${app.cleanup-delay}", initialDelayString = "${app.cleanup-delay}")
     public void clean() {
         try {

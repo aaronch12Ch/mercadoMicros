@@ -46,6 +46,12 @@ public class AuthController {
         this.clientAddress = clientAddress;
     }
 
+    /**
+     * Registro de un cliente (POST /register).
+     * @param request datos del formulario.
+     * @param http petición, para saber la IP.
+     * @return mensaje de que revise su correo.
+     */
     @PostMapping("/register")
     @ResponseStatus(HttpStatus.ACCEPTED)
     Responses.Message register(@Valid @RequestBody Requests.Register request, HttpServletRequest http) {
@@ -53,12 +59,21 @@ public class AuthController {
         return new Responses.Message("Revisa tu correo para confirmar la cuenta.");
     }
 
+    /**
+     * Usa un enlace de correo (POST /activate).
+     * @param request código del enlace y contraseña, si hace falta.
+     */
     @PostMapping("/activate")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void activate(@Valid @RequestBody Requests.Activate request) {
         registration.activate(request.token(), request.password());
     }
 
+    /**
+     * Pide recuperar la contraseña (POST /password/recover).
+     * @param request correo.
+     * @return el mismo mensaje exista o no la cuenta.
+     */
     @PostMapping("/password/recover")
     @ResponseStatus(HttpStatus.ACCEPTED)
     Responses.Message recover(@Valid @RequestBody Requests.Recover request) {
@@ -66,6 +81,12 @@ public class AuthController {
         return new Responses.Message("Si la cuenta existe, te enviamos un correo.");
     }
 
+    /**
+     * Cambia la contraseña de quien tiene la sesión.
+     * @param request contraseña actual y nueva.
+     * @param token sesión.
+     * @param http petición, para la IP.
+     */
     @PutMapping("/password")
     @PreAuthorize("isAuthenticated()")
     @ResponseStatus(HttpStatus.NO_CONTENT)
@@ -75,22 +96,43 @@ public class AuthController {
                 clientAddress.of(http));
     }
 
+    /**
+     * Primer paso para entrar.
+     * @param request correo, contraseña y aparato.
+     * @param http petición, para la IP.
+     * @return el reto del código, o la sesión.
+     */
     @PostMapping("/login")
     Responses.Access login(@Valid @RequestBody Requests.Login request, HttpServletRequest http) {
         return logins.login(request, clientAddress.of(http));
     }
 
+    /**
+     * Segundo paso: confirma el código.
+     * @param request reto, código y aparato.
+     * @param http petición, para la IP y el tipo de equipo.
+     * @return la sesión, o los teléfonos si hay que quitar uno.
+     */
     @PostMapping("/login/verify")
     Responses.Access verify(@Valid @RequestBody Requests.Verify request, HttpServletRequest http) {
         return logins.verify(request, clientAddress.of(http), deviceName(http.getHeader("User-Agent")));
     }
 
+    /**
+     * @param token sesión.
+     * @return los teléfonos de la cuenta.
+     */
     @GetMapping("/devices")
     @PreAuthorize("hasRole('CLIENT')")
     List<Responses.Device> devices(@AuthenticationPrincipal Jwt token) {
         return devices.list(Long.parseLong(token.getSubject()), token.getClaimAsString("sessionId"));
     }
 
+    /**
+     * Quita un teléfono.
+     * @param deviceId id del teléfono.
+     * @param token sesión.
+     */
     @DeleteMapping("/devices/{deviceId}")
     @PreAuthorize("hasRole('CLIENT')")
     @ResponseStatus(HttpStatus.NO_CONTENT)
@@ -98,7 +140,11 @@ public class AuthController {
         devices.remove(Long.parseLong(token.getSubject()), deviceId);
     }
 
-    // Solo para que la persona distinga sus teléfonos; no decide nada.
+    /**
+     * Solo para que la persona distinga sus teléfonos; no decide nada.
+     * @param agent cabecera User-Agent.
+     * @return un nombre entendible del equipo.
+     */
     private static String deviceName(String agent) {
         var text = agent == null ? "" : agent;
         for (var known : new String[] {"Android", "iPhone", "iPad", "Windows", "Mac", "Linux"}) {
@@ -109,18 +155,31 @@ public class AuthController {
         return "Otro equipo";
     }
 
+    /**
+     * Vuelve a enviar el código.
+     * @param request reto en curso.
+     */
     @PostMapping("/login/resend")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void resend(@Valid @RequestBody Requests.Resend request) {
         logins.resend(request.challengeId());
     }
 
+    /**
+     * Alarga la sesión.
+     * @param token sesión actual.
+     * @return la sesión nueva.
+     */
     @PostMapping("/session/renew")
     @PreAuthorize("isAuthenticated()")
     Responses.Session renew(@AuthenticationPrincipal Jwt token) {
         return sessions.renew(token);
     }
 
+    /**
+     * Cierra la sesión.
+     * @param token sesión.
+     */
     @PostMapping("/logout")
     @PreAuthorize("isAuthenticated()")
     @ResponseStatus(HttpStatus.NO_CONTENT)

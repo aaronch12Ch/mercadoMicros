@@ -31,16 +31,33 @@ public class OfferController {
         this.offers = offers;
     }
 
+    /**
+     * @param stallId local.
+     * @param page número de página.
+     * @return lo que vende.
+     */
     @GetMapping("/stalls/{stallId}/products")
     List<Offer> ofStall(@PathVariable long stallId, @RequestParam(defaultValue = "0") int page) {
         return offers.ofStall(stallId, page);
     }
 
+    /**
+     * @param marketId mercado.
+     * @param page número de página.
+     * @return lo que venden sus locales.
+     */
     @GetMapping("/markets/{marketId}/products")
     List<Offer> ofMarket(@PathVariable long marketId, @RequestParam(defaultValue = "0") int page) {
         return offers.ofMarket(marketId, page);
     }
 
+    /**
+     * @param stallId local.
+     * @param productId producto, o null para todos.
+     * @param page número de página.
+     * @param user quién pregunta.
+     * @return los cambios de precio.
+     */
     @GetMapping("/stalls/{stallId}/price-history")
     @PreAuthorize("hasAnyRole('ADMIN', 'WORKER')")
     List<PriceChange> history(@PathVariable long stallId, @RequestParam(required = false) Long productId,
@@ -48,6 +65,12 @@ public class OfferController {
         return offers.history(actor(user), stallId, productId, page);
     }
 
+    /**
+     * @param stallId local.
+     * @param request producto, calidad y precio.
+     * @param user quién lo hace.
+     * @return la oferta creada.
+     */
     @PostMapping("/stalls/{stallId}/products")
     @PreAuthorize("hasAnyRole('ADMIN', 'WORKER')")
     @ResponseStatus(HttpStatus.CREATED)
@@ -55,6 +78,13 @@ public class OfferController {
         return offers.create(actor(user), stallId, request);
     }
 
+    /**
+     * @param stallId local.
+     * @param id oferta.
+     * @param request precio y existencia.
+     * @param user quién lo hace.
+     * @return la oferta actualizada.
+     */
     @PutMapping("/stalls/{stallId}/products/{id}")
     @PreAuthorize("hasAnyRole('ADMIN', 'WORKER')")
     Offer update(@PathVariable long stallId, @PathVariable long id,
@@ -62,6 +92,11 @@ public class OfferController {
         return offers.update(actor(user), stallId, id, request);
     }
 
+    /**
+     * @param stallId local.
+     * @param id oferta que se quita.
+     * @param user quién lo hace.
+     */
     @DeleteMapping("/stalls/{stallId}/products/{id}")
     @PreAuthorize("hasAnyRole('ADMIN', 'WORKER')")
     @ResponseStatus(HttpStatus.NO_CONTENT)
@@ -69,6 +104,10 @@ public class OfferController {
         offers.delete(actor(user), stallId, id);
     }
 
+    /**
+     * @param user autenticación.
+     * @return quién actúa y si es administrador.
+     */
     private static OfferService.Actor actor(Authentication user) {
         var token = (Jwt) user.getPrincipal();
         boolean administrator = user.getAuthorities().stream()

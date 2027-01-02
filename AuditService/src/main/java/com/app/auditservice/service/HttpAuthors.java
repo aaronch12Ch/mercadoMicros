@@ -29,6 +29,10 @@ public class HttpAuthors implements Authors {
                 .build();
     }
 
+    /**
+     * @param userId usuario.
+     * @return su nombre y correo, o «desconocido» si AuthService no contesta.
+     */
     @Override
     public Author find(long userId) {
         try {

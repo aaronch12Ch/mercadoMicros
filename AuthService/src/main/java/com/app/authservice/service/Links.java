@@ -23,11 +23,23 @@ public class Links {
         this.clock = clock;
     }
 
+    /**
+     * Crea un enlace y lo envía.
+     * @param userId usuario.
+     * @param email correo.
+     * @param name nombre.
+     * @param purpose para qué es.
+     */
     void send(long userId, String email, String name, LinkPurpose purpose) {
         deliver(save(userId, purpose), email, name, purpose);
     }
 
-    /** Guarda el enlace sin mandarlo, para poder enviar el correo fuera de la transacción. */
+    /**
+     * Guarda el enlace sin mandarlo, para poder enviar el correo fuera de la transacción.
+     * @param userId usuario.
+     * @param purpose para qué es.
+     * @return el código del enlace.
+     */
     String save(long userId, LinkPurpose purpose) {
         var lifetime = purpose == LinkPurpose.RECOVERY ? Duration.ofMinutes(30) : Duration.ofHours(48);
         var token = Passwords.randomToken();
@@ -35,6 +47,13 @@ public class Links {
         return token;
     }
 
+    /**
+     * Envía el correo de un enlace ya guardado.
+     * @param token código del enlace.
+     * @param email correo.
+     * @param name nombre.
+     * @param purpose para qué es.
+     */
     void deliver(String token, String email, String name, LinkPurpose purpose) {
         var kind = switch (purpose) {
             case CONFIRMATION -> Notifier.Kind.CONFIRMATION;

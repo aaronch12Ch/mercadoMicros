@@ -21,12 +21,21 @@ public class ErrorHandler {
 
     private static final Logger log = LoggerFactory.getLogger(ErrorHandler.class);
 
+    /**
+     * Convierte un error propio en su respuesta.
+     * @param error el error.
+     * @return la respuesta con su código, mensaje y, si aplica, cuánto esperar.
+     */
     @ExceptionHandler(ApiException.class)
     ResponseEntity<ProblemDetail> handle(ApiException error) {
         return ResponseEntity.status(error.status())
                 .body(ProblemDetail.forStatusAndDetail(error.status(), error.getMessage()));
     }
 
+    /**
+     * @param error datos que no pasaron la validación.
+     * @return respuesta 400 con el mensaje de cada campo.
+     */
     @ExceptionHandler(MethodArgumentNotValidException.class)
     ProblemDetail handle(MethodArgumentNotValidException error) {
         var fields = new LinkedHashMap<String, String>();
@@ -37,6 +46,10 @@ public class ErrorHandler {
         return problem;
     }
 
+    /**
+     * @param error petición ilegible.
+     * @return respuesta 400.
+     */
     @ExceptionHandler(HttpMessageNotReadableException.class)
     ProblemDetail handle(HttpMessageNotReadableException error) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "La petición no se entiende.");
@@ -59,6 +72,10 @@ public class ErrorHandler {
                 "No se puede: depende de otro registro que no existe o que aún lo usa.");
     }
 
+    /**
+     * @param error fallo de la base o de Redis.
+     * @return respuesta 503.
+     */
     @ExceptionHandler(DataAccessException.class)
     ProblemDetail handle(DataAccessException error) {
         var correlationId = UUID.randomUUID().toString();

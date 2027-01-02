@@ -19,11 +19,21 @@ public class GatewayOnlyFilter extends OncePerRequestFilter {
         this.gateway = gateway;
     }
 
+    /**
+     * @param request petición.
+     * @return true si la ruta no es de la API y no hay que revisarla.
+     */
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
         return !request.getServletPath().startsWith("/api/");
     }
 
+    /**
+     * Rechaza con 403 las peticiones a la API que no vengan de ApiGateway.
+     * @param request petición.
+     * @param response respuesta.
+     * @param chain siguientes filtros.
+     */
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {

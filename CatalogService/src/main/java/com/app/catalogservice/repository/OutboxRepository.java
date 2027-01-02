@@ -18,7 +18,13 @@ public class OutboxRepository {
         this.jdbc = jdbc;
     }
 
-    /** Se llama dentro de la misma transacción que cambia el precio. */
+    /**
+     * Deja pendiente el cambio para el historial.
+     * Se llama dentro de la misma transacción que cambia el precio.
+     * @param offer oferta con el precio nuevo.
+     * @param oldPrice precio anterior, o null.
+     * @param authorId quién lo cambió.
+     */
     public void priceChanged(Offer offer, BigDecimal oldPrice, long authorId) {
         jdbc.sql("""
                 INSERT INTO outbox_events (event_id, event_type, version, payload)
@@ -29,6 +35,7 @@ public class OutboxRepository {
                 .update();
     }
 
+    /** @return hasta 100 cambios sin enviar. */
     public List<PriceChange> pending() {
         return jdbc.sql("""
                 SELECT event_id, occurred_at, payload->>'stallId' AS stall, payload->>'productId' AS product,
@@ -42,6 +49,7 @@ public class OutboxRepository {
                 .list();
     }
 
+    /** @param eventId cambio ya enviado. */
     public void published(String eventId) {
         jdbc.sql("UPDATE outbox_events SET published_at = now() WHERE event_id = ?")
                 .param(UUID.fromString(eventId)).update();

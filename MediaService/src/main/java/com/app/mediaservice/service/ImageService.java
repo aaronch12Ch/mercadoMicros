@@ -32,7 +32,12 @@ public class ImageService {
         this.clock = clock;
     }
 
-    /** Devuelve la dirección pública. El nombre original se descarta. */
+    /**
+     * Devuelve la dirección pública. El nombre original se descarta.
+     * @param file imagen.
+     * @param userId quién la sube.
+     * @return su dirección pública.
+     */
     public String upload(MultipartFile file, long userId) {
         try {
             ImageFormat format;

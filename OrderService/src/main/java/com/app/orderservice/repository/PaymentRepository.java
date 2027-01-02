@@ -26,11 +26,13 @@ public class PaymentRepository {
         this.jdbc = jdbc;
     }
 
+    /** @return la cuenta de cobro, si está configurada. */
     public Optional<Account> account() {
         return jdbc.sql("SELECT clabe, bank, holder FROM payment_account WHERE id = 1").query(Account.class)
                 .optional();
     }
 
+    /** @param account CLABE, banco y titular. */
     public void saveAccount(Account account) {
         jdbc.sql("""
                 INSERT INTO payment_account (id, clabe, bank, holder) VALUES (1, ?, ?, ?)
@@ -39,11 +41,20 @@ public class PaymentRepository {
                 .params(account.clabe(), account.bank(), account.holder()).update();
     }
 
+    /**
+     * @param orderId pedido que el cliente dice haber pagado.
+     * @param at cuándo.
+     */
     public void report(long orderId, Instant at) {
         jdbc.sql("UPDATE orders SET payment_reported_at = ?, version = version + 1 WHERE id = ?")
                 .params(Timestamp.from(at), orderId).update();
     }
 
+    /**
+     * @param orderId pedido pagado.
+     * @param administratorId quién confirmó.
+     * @param at cuándo.
+     */
     public void confirm(long orderId, long administratorId, Instant at) {
         jdbc.sql("""
                 UPDATE orders SET paid_at = ?, paid_by = ?, paid_amount = total, version = version + 1
@@ -51,7 +62,11 @@ public class PaymentRepository {
                 .params(Timestamp.from(at), administratorId, orderId).update();
     }
 
-    /** Cancela los pedidos por transferencia que nadie dijo haber pagado. */
+    /**
+     * Cancela los pedidos por transferencia que nadie dijo haber pagado.
+     * @param before fecha límite de creación.
+     * @return los pedidos cancelados por no pagarse.
+     */
     public List<Expired> expire(Instant before) {
         return jdbc.sql("""
                 UPDATE orders SET status = 'CANCELLED', cancel_reason = 'No se recibió el pago a tiempo.',
@@ -65,6 +80,10 @@ public class PaymentRepository {
                 .list();
     }
 
+    /**
+     * @param month mes (aaaa-mm).
+     * @return por local: lo que se le debe, su cuota y si pagó ese mes.
+     */
     public List<Stall> stalls(String month) {
         return jdbc.sql("""
                 WITH owed AS (%s GROUP BY s.stall_id),
@@ -79,11 +98,20 @@ public class PaymentRepository {
                 .param(month).query(Stall.class).list();
     }
 
+    /**
+     * @param stallId local.
+     * @return cuánto se le debe.
+     */
     public BigDecimal owedTo(long stallId) {
         return jdbc.sql("SELECT COALESCE(SUM(amount), 0) FROM (" + owed + " AND s.stall_id = ? GROUP BY s.stall_id) t")
                 .param(stallId).query(BigDecimal.class).single();
     }
 
+    /**
+     * Marca como depositado lo de un local.
+     * @param stallId local.
+     * @param at cuándo.
+     */
     public void settle(long stallId, Instant at) {
         jdbc.sql("""
                 UPDATE stall_orders s SET settled_at = ? FROM orders o
@@ -93,7 +121,10 @@ public class PaymentRepository {
                 .params(Timestamp.from(at), stallId).update();
     }
 
-    // Si el pedido se pagó por transferencia, el repartidor no cobró el envío en efectivo.
+    /**
+     * Si el pedido se pagó por transferencia, el repartidor no cobró el envío en efectivo.
+     * @return lo que se debe de envíos a cada repartidor (pedidos por transferencia).
+     */
     public List<Courier> couriers() {
         return jdbc.sql("""
                 SELECT courier_id, SUM(delivery_fee) AS owed FROM orders
@@ -102,6 +133,10 @@ public class PaymentRepository {
                 .query(Courier.class).list();
     }
 
+    /**
+     * @param courierId repartidor.
+     * @return cuánto se le debe.
+     */
     public BigDecimal owedToCourier(long courierId) {
         return jdbc.sql("""
                 SELECT COALESCE(SUM(delivery_fee), 0) FROM orders
@@ -110,6 +145,10 @@ public class PaymentRepository {
                 .param(courierId).query(BigDecimal.class).single();
     }
 
+    /**
+     * @param courierId repartidor al que se le depositó.
+     * @param at cuándo.
+     */
     public void settleCourier(long courierId, Instant at) {
         jdbc.sql("""
                 UPDATE orders SET courier_settled_at = ?
@@ -118,6 +157,10 @@ public class PaymentRepository {
                 .params(Timestamp.from(at), courierId).update();
     }
 
+    /**
+     * @param stallId local.
+     * @param fee cuota mensual.
+     */
     public void setFee(long stallId, BigDecimal fee) {
         jdbc.sql("""
                 INSERT INTO stall_fees (stall_id, monthly_fee) VALUES (?, ?)
@@ -125,6 +168,11 @@ public class PaymentRepository {
                 .params(stallId, fee).update();
     }
 
+    /**
+     * @param stallId local.
+     * @param month mes pagado.
+     * @param administratorId quién lo anotó.
+     */
     public void payFee(long stallId, String month, long administratorId) {
         jdbc.sql("""
                 INSERT INTO fee_payments (stall_id, month, amount, paid_by)

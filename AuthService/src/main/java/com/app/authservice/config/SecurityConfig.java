@@ -22,6 +22,15 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 @EnableMethodSecurity
 public class SecurityConfig {
 
+    /**
+     * Define qué rutas son públicas, cuáles piden sesión y qué rol exige cada una.
+     * @param http configurador de seguridad.
+     * @param tokens lector de tokens.
+     * @param sessions sesiones.
+     * @param properties configuración.
+     * @param clientAddress identifica a ApiGateway.
+     * @return la cadena de filtros.
+     */
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http, TokenService tokens, SessionService sessions,
             AppProperties properties, ClientAddress clientAddress) throws Exception {
@@ -51,7 +60,10 @@ public class SecurityConfig {
                 .build();
     }
 
-    // Sin este bean, Spring crea un usuario con contraseña aleatoria y la escribe en los registros.
+    /**
+     * Sin este bean, Spring crea un usuario con contraseña aleatoria y la escribe en los registros.
+     * @return un almacén de usuarios vacío.
+     */
     @Bean
     UserDetailsService userDetailsService() {
         return new InMemoryUserDetailsManager();

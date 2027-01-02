@@ -71,7 +71,10 @@ public class SecurityConfig {
         return source;
     }
 
-    // Sin este bean, Spring crea un usuario con contraseña aleatoria y la escribe en los registros.
+    /**
+     * Sin este bean, Spring crea un usuario con contraseña aleatoria y la escribe en los registros.
+     * @return un almacén de usuarios vacío.
+     */
     @Bean
     UserDetailsService userDetailsService() {
         return new InMemoryUserDetailsManager();

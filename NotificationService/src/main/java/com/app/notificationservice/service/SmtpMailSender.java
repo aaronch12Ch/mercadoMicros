@@ -20,6 +20,12 @@ public class SmtpMailSender implements MailSender {
         this.properties = properties;
     }
 
+    /**
+     * Envía por SMTP (desarrollo).
+     * @param to destinatario.
+     * @param subject asunto.
+     * @param html cuerpo.
+     */
     @Override
     public void send(String to, String subject, String html) {
         var message = mail.createMimeMessage();

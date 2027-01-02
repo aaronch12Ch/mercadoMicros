@@ -26,10 +26,19 @@ public class PointsService {
         this.rewards = rewards;
     }
 
+    /**
+     * @param clientId cliente.
+     * @param page número de página.
+     * @return sus puntos.
+     */
     public List<Balance> balances(long clientId, int page) {
         return rewards.balances(clientId, page);
     }
 
+    /**
+     * @param request pedido, premio y compra por local.
+     * @return el descuento; error 409 si no se puede usar.
+     */
     @Transactional
     public Responses.Redemption redeem(Requests.Redemption request) {
         rewards.lockOrder(request.orderId());
@@ -50,7 +59,11 @@ public class PointsService {
         return new Responses.Redemption(reward.stallId(), reward.discount().min(amount));
     }
 
-    /** Puede llegar repetido: cada aviso se aplica una sola vez. */
+    /**
+     * Suma o devuelve puntos según el aviso del pedido.
+     * Puede llegar repetido: cada aviso se aplica una sola vez.
+     * @param event aviso.
+     */
     @Transactional
     public void apply(OrderEvent event) {
         if (!rewards.firstTime(event.eventId())) {
@@ -67,6 +80,10 @@ public class PointsService {
         log.info("event=order_event_applied type={} orderId={}", event.type(), event.orderId());
     }
 
+    /**
+     * @param event aviso de entrega.
+     * @param stall cuánto se pagó en un local.
+     */
     private void earn(OrderEvent event, OrderEvent.StallAmount stall) {
         rewards.program(stall.stallId()).filter(program -> program.active()).ifPresent(program -> {
             int points = stall.amount().divide(program.pesosPerPoint(), 0, RoundingMode.DOWN)
@@ -77,6 +94,10 @@ public class PointsService {
         });
     }
 
+    /**
+     * @param message motivo.
+     * @return error 409.
+     */
     private static ApiException conflict(String message) {
         return new ApiException(HttpStatus.CONFLICT, message);
     }

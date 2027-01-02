@@ -53,6 +53,12 @@ public class CheckoutService {
         this.transaction = transaction;
     }
 
+    /**
+     * Valida el carrito y crea el pedido.
+     * @param clientId cliente.
+     * @param request carrito y entrega.
+     * @return el pedido; el mismo si se repite la petición.
+     */
     public Responses.Order place(long clientId, Requests.Order request) {
         // Un doble clic devuelve el mismo pedido.
         var existing = orders.findByRequest(request.requestId());
@@ -100,6 +106,11 @@ public class CheckoutService {
         }
     }
 
+    /**
+     * @param request compra.
+     * @param market mercado.
+     * @return el envío; error si cambió respecto a lo que vio el cliente.
+     */
     private static BigDecimal fee(Requests.Order request, Shop.Market market) {
         if (market.latitude() != null && request.latitude() == null) {
             throw invalid("Marca tu punto en el mapa para calcular el envío.");
@@ -111,6 +122,14 @@ public class CheckoutService {
         return fee;
     }
 
+    /**
+     * Aplica un premio de puntos.
+     * @param orderId pedido.
+     * @param clientId cliente.
+     * @param rewardId premio.
+     * @param parts productos por local.
+     * @param total total sin descuento.
+     */
     private void redeem(long orderId, long clientId, long rewardId, Map<Long, List<Item>> parts,
             BigDecimal total) {
         var amounts = new LinkedHashMap<Long, BigDecimal>();
@@ -121,11 +140,20 @@ public class CheckoutService {
                 total.subtract(redemption.discount()));
     }
 
+    /**
+     * @param item producto.
+     * @return precio por cantidad, a dos decimales.
+     */
     static BigDecimal subtotal(Item item) {
         return item.unitPrice().multiply(item.quantity()).setScale(2, RoundingMode.HALF_UP);
     }
 
-    /** El precio, la calidad y la existencia salen del catálogo, nunca del navegador. */
+    /**
+     * El precio, la calidad y la existencia salen del catálogo, nunca del navegador.
+     * @param request carrito.
+     * @param market mercado.
+     * @return los productos agrupados por local, con precios del catálogo.
+     */
     private LinkedHashMap<Long, List<Item>> priceItems(Requests.Order request, Shop.Market market) {
         var ids = request.items().stream().map(Requests.Line::stallProductId).toList();
         if (ids.stream().distinct().count() != ids.size()) {
@@ -159,6 +187,11 @@ public class CheckoutService {
         return parts;
     }
 
+    /**
+     * @param order pedido ya existente.
+     * @param clientId quién repite.
+     * @return ese pedido, si es suyo.
+     */
     private Responses.Order same(Order order, long clientId) {
         if (order.clientId() != clientId) {
             throw conflict("Ese identificador ya se usó.");
@@ -166,10 +199,18 @@ public class CheckoutService {
         return views.forClient(order, true);
     }
 
+    /**
+     * @param message motivo.
+     * @return error 400.
+     */
     private static ApiException invalid(String message) {
         return new ApiException(HttpStatus.BAD_REQUEST, message);
     }
 
+    /**
+     * @param message motivo.
+     * @return error 409.
+     */
     private static ApiException conflict(String message) {
         return new ApiException(HttpStatus.CONFLICT, message);
     }

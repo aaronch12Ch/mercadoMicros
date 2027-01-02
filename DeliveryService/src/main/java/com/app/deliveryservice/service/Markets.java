@@ -11,8 +11,16 @@ public interface Markets {
     record Spot(long id, String name, String number) {
     }
 
-    /** Vacío si la zona no existe. */
+    /**
+     * Vacío si la zona no existe.
+     * @param zoneId zona.
+     * @return sus mercados; vacío si no existe.
+     */
     Optional<List<Market>> inZone(long zoneId);
 
+    /**
+     * @param marketId mercado.
+     * @return el mercado, si existe.
+     */
     Optional<Market> find(long marketId);
 }

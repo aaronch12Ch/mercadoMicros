@@ -22,6 +22,11 @@ public class MediaController {
         this.images = images;
     }
 
+    /**
+     * @param file imagen.
+     * @param token quién la sube.
+     * @return su dirección pública.
+     */
     @PostMapping(path = "/api/v1/media/images", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @PreAuthorize("hasAnyRole('ADMIN', 'WORKER')")
     @ResponseStatus(HttpStatus.CREATED)

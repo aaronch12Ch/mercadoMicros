@@ -21,15 +21,28 @@ public final class Responses {
     public record Access(String challengeId, String token, Instant expiresAt, Long expiresInSeconds,
             Integer renewalsLeft, List<String> roles, String deviceToken, List<Device> devices) {
 
+        /**
+         * @param challengeId reto del código.
+         * @return respuesta que pide el código.
+         */
         public static Access challenge(String challengeId) {
             return new Access(challengeId, null, null, null, null, null, null, null);
         }
 
+        /**
+         * @param session sesión abierta.
+         * @param deviceToken llave del teléfono, o null.
+         * @return respuesta con la sesión.
+         */
         public static Access open(Session session, String deviceToken) {
             return new Access(null, session.token(), session.expiresAt(), session.expiresInSeconds(),
                     session.renewalsLeft(), session.roles(), deviceToken, null);
         }
 
+        /**
+         * @param devices teléfonos registrados.
+         * @return respuesta que pide quitar uno.
+         */
         public static Access full(List<Device> devices) {
             return new Access(null, null, null, null, null, null, null, devices);
         }

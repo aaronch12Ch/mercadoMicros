@@ -18,6 +18,10 @@ public class InternalOfferController {
         this.catalog = catalog;
     }
 
+    /**
+     * @param ids productos de local.
+     * @return sus precios y existencia.
+     */
     @PostMapping("/internal/offers")
     @PreAuthorize("hasRole('SERVICE')")
     List<Offer> offers(@RequestBody List<Long> ids) {

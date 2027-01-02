@@ -19,6 +19,7 @@ public class OrderEventListener {
         this.json = json;
     }
 
+    /** @param message aviso de un pedido. */
     @RabbitListener(queues = MessagingConfig.queue)
     void receive(Message message) {
         var body = new String(message.getBody(), StandardCharsets.UTF_8);
